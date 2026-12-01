@@ -30,6 +30,8 @@ type Phase =
     duration: number
   }
 
+type WorkPhase = Extract<Phase, { kind: 'work' }>
+
 type Status = 'ready' | 'running' | 'paused' | 'done'
 
 /** Flattens a workout's steps into the ordered list of sets and rests to run through. */
@@ -62,7 +64,7 @@ const buildPhases = (workout: Workout, exercisesById: Map<string, Exercise>): Ph
   return phases
 }
 
-const describeWork = (phase: Extract<Phase, { kind: 'work' }>): string => {
+const describeWork = (phase: WorkPhase): string => {
   const parts = [
     phase.reps !== null && `${phase.reps} reps`,
     phase.duration !== null && formatDuration(phase.duration),
@@ -114,6 +116,8 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
   const [info, setInfo] = useState<Exercise | null>(null)
 
   const timerRef = useRef<Timer | null>(null)
+  // whether the current step's clock has run yet: a step skipped to while paused hasn't, so Resume gives it the start beep
+  const startedRef = useRef(false)
   const headingRef = useFocusOnChange<HTMLHeadingElement>()
   // the whole session (minus the page footer) fits the screen; below this height it scrolls instead
   const fillRef = useFillViewport<HTMLDivElement>(MIN_SESSION_HEIGHT)
@@ -138,6 +142,7 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
     }
     setIndex(i)
     setStatus(nextStatus)
+    startedRef.current = nextStatus === 'running'
     // no time set: a stopwatch counting up from 0
     setRemaining(phase.duration ?? 0)
     if (timer) {
@@ -174,8 +179,12 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
   }
 
   const phase = phases[index] as Phase | undefined
-  const upNext = phases[index + 1] as Phase | undefined
-  const afterNext = phases[index + 2] as Phase | undefined
+  // during a rest, the rest card shows the next exercise in full, so the Up next card looks one step past it
+  const nextWorkIndex = phase?.kind === 'rest' ? phases.findIndex((p, i) => i > index && p.kind === 'work') : -1
+  const nextWork = nextWorkIndex === -1 ? undefined : phases[nextWorkIndex] as WorkPhase
+  const previewFrom = nextWork ? nextWorkIndex : index
+  const upNext = phases[previewFrom + 1] as Phase | undefined
+  const afterNext = phases[previewFrom + 2] as Phase | undefined
   const isCountdown = phase?.duration != null
 
   const pause = () => {
@@ -191,6 +200,9 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
       timer.setDuration(remaining)
       timer.startTimer()
     }
+    // a step skipped to while paused starts its clock now, so it gets the start beep now
+    if (!startedRef.current && phase?.kind === 'work') playStartBeep()
+    startedRef.current = true
     setStatus('running')
   }
 
@@ -238,7 +250,7 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
         <WorkoutComplete onRestart={() => goTo(0, 'ready')} onExit={onExit} />
       ) : (
         <>
-          <CurrentPhase phase={phase} remaining={remaining} status={status} onInfo={setInfo} />
+          <CurrentPhase phase={phase} nextWork={nextWork} remaining={remaining} status={status} onInfo={setInfo} />
 
           {/* main action wider and filled, Back/Skip as soft pills either side */}
           <div className="grid shrink-0 grid-cols-[1fr_1.4fr_1fr] gap-3" role="group" aria-label="Session controls">
@@ -258,7 +270,7 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
             >Skip</button>
           </div>
 
-          <UpNext next={upNext} then={afterNext} />
+          <UpNext heading={nextWork ? 'After that' : 'Up next'} next={upNext} then={afterNext} />
         </>
       )}
 
@@ -269,8 +281,10 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
 }
 
 /** Large display of what to do right now. */
-function CurrentPhase({ phase, remaining, status, onInfo }: {
+function CurrentPhase({ phase, nextWork, remaining, status, onInfo }: {
   phase: Phase
+  /** During a rest: the set it leads into, shown in full so you can get ready */
+  nextWork: WorkPhase | undefined
   remaining: number | null
   status: Status
   /** Opens the exercise details */
@@ -285,25 +299,52 @@ function CurrentPhase({ phase, remaining, status, onInfo }: {
   )
 
   if (phase.kind === 'rest') {
+    const headingId = `${phase.key}-next`
     return (
-      // same soft green as rest steps in the workout editor
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-secondary bg-secondary/15 px-5 py-6 text-center">
+      // same soft green as rest steps in the workout editor; the next exercise's details fill the space below the clock
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-secondary bg-secondary/15 px-4 py-4 text-center sm:px-5 short:gap-2 short:py-3">
         <p className={fieldLabel}>{phase.label}</p>
-        <h3 className="text-3xl font-bold">Breathe</h3>
         {clock}
+        {nextWork ? (
+          <section aria-labelledby={headingId} className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-2 border-t border-secondary/40 pt-3 short:pt-2">
+            <h3 id={headingId} className="sr-only">Next exercise</h3>
+            <p className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-white">
+              Next · set {nextWork.set} of {nextWork.sets}{describeWork(nextWork) && ` · ${describeWork(nextWork)}`}
+            </p>
+            <ExerciseDetails phase={nextWork} onInfo={onInfo} headingLevel="h4" />
+          </section>
+        ) : (
+          <h3 className="text-3xl font-bold">Breathe</h3>
+        )}
       </div>
     )
   }
 
-  const { exercise } = phase
-  // the data has up to two images (start and end position), shown side by side
-  const images = exercise?.images.slice(0, 2) ?? []
   return (
     // grows to fill the space left on screen; the photos are the part that stretches or shrinks
     <div className={`flex min-h-0 flex-1 flex-col items-center justify-center gap-3 ${card} px-4 py-4 text-center sm:px-5 short:gap-2 short:py-3`}>
       <p className="rounded-full bg-primary/15 px-3 py-1 text-sm font-medium text-primary">Set {phase.set} of {phase.sets}</p>
+      <ExerciseDetails phase={phase} onInfo={onInfo} headingLevel="h3" />
+      {phase.reps !== null && <p className="text-3xl font-bold">{phase.reps} <span className="text-xl font-normal text-white/75">reps</span></p>}
+      {clock}
+      {status === 'running' && phase.duration === null && <p className="text-sm text-white/75">Press Done when you finish the set</p>}
+    </div>
+  )
+}
+
+/** An exercise's name, info button, main muscles and photos. Used for the current set, and for the next one during a rest. */
+function ExerciseDetails({ phase, onInfo, headingLevel: Heading }: {
+  phase: WorkPhase
+  onInfo: (exercise: Exercise) => void
+  headingLevel: 'h3' | 'h4'
+}) {
+  const { exercise } = phase
+  // the data has up to two images (start and end position), shown side by side
+  const images = exercise?.images.slice(0, 2) ?? []
+  return (
+    <>
       <div className="flex max-w-full items-center justify-center gap-2">
-        <h3 className="min-w-0 text-xl font-bold leading-tight tracking-tight text-balance wrap-break-word sm:text-3xl">{phase.name}</h3>
+        <Heading className="min-w-0 text-xl font-bold leading-tight tracking-tight text-balance wrap-break-word sm:text-3xl">{phase.name}</Heading>
         {exercise && <InfoButton onClick={() => onInfo(exercise)} label={phase.name} className={`size-9 bg-bg/60 ${iconButton}`} />}
       </div>
       {exercise && exercise.primaryMuscles.length > 0 && (
@@ -326,19 +367,16 @@ function CurrentPhase({ phase, remaining, status, onInfo }: {
           ))}
         </div>
       )}
-      {phase.reps !== null && <p className="text-3xl font-bold">{phase.reps} <span className="text-xl font-normal text-white/75">reps</span></p>}
-      {clock}
-      {status === 'running' && phase.duration === null && <p className="text-sm text-white/75">Press Done when you finish the set</p>}
-    </div>
+    </>
   )
 }
 
 /** Small preview of the next phase, plus the exercise after a rest. */
-function UpNext({ next, then }: { next: Phase | undefined, then: Phase | undefined }) {
+function UpNext({ heading, next, then }: { heading: string, next: Phase | undefined, then: Phase | undefined }) {
   const headingId = useId()
   return (
     <section aria-labelledby={headingId} className={`flex shrink-0 flex-col gap-0.5 ${card} px-5 py-3 short:py-2`}>
-      <h3 id={headingId} className={fieldLabel}>Up next</h3>
+      <h3 id={headingId} className={fieldLabel}>{heading}</h3>
       {!next ? (
         <p className="font-semibold">Finish!</p>
       ) : next.kind === 'rest' ? (
