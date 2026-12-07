@@ -16,8 +16,8 @@ export default defineConfig({
         name: 'WorkMeOut',
         short_name: 'WorkMeOut',
         description: 'A simple, no fuss app for working out',
-        theme_color: '#1f2041',
-        background_color: '#1f2041',
+        theme_color: '#121110',
+        background_color: '#121110',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -29,7 +29,7 @@ export default defineConfig({
       },
       workbox: {
         // cache everything the app needs so it loads offline
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // The exercise list is downloaded when the service worker installs, so the app works offline
         // straight away. Keep the URL in sync with exercisesUrl in src/Components/ExerciseProvider.tsx;
         // it's pinned to a commit, so the revision only changes if that commit does.

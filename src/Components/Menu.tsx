@@ -1,19 +1,12 @@
-import { MenuCard } from './Buttons'
+import { use, useEffect, useState } from 'react'
 import type { Screen } from '../types'
-import { useFocusOnChange } from '../utils'
+import type { ThemeChoice } from '../theme'
+import { ExercisesContext, useCustomExercises } from '../context'
+import { loadWorkouts, useFocusOnChange } from '../utils'
+import { focusInset } from '../styles'
+import { Dot } from './Layout'
 
-/** 24px line icons, drawn in currentColor. */
-const Icon = ({ children }: { children: React.ReactNode }) => (
-  <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-    {children}
-  </svg>
-)
-
-const PlayIcon = () => <Icon><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></Icon>
-const ListIcon = () => <Icon><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></Icon>
-const DumbbellIcon = () => <Icon><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" /></Icon>
-
-/** The app's logo mark (same as public/favicon.svg), drawn in currentColor. Not shown at the moment, see the menu header. */
+/** The app's logo mark (same as public/favicon.svg), drawn in currentColor. Not shown at the moment. */
 export const LogoMark = ({ className = '' }: { className?: string }) => (
   <svg viewBox="0 0 91 86" className={className} fill="currentColor" aria-hidden="true">
     <rect width="18" height="86" rx="5" />
@@ -26,45 +19,88 @@ export const LogoMark = ({ className = '' }: { className?: string }) => (
 )
 
 /**
+ * Number of exercises, once loaded. Reads the promise itself rather than useExercises,
+ * so the menu never waits (or fails) because of the exercise list.
+ */
+const useExerciseCount = (): number | null => {
+  const promise = use(ExercisesContext)
+  const { custom } = useCustomExercises()
+  const [count, setCount] = useState<number | null>(null)
+  useEffect(() => {
+    let live = true
+    promise?.then((list) => { if (live) setCount(list.length) }, () => {})
+    return () => { live = false }
+  }, [promise])
+  return count === null ? null : count + custom.length
+}
+
+const MenuRow = ({ title, detail, onClick }: { title: string, detail: string, onClick: () => void }) => (
+  <button type="button" onClick={onClick} className={`flex w-full items-center justify-between gap-4 border-t-2 border-fg px-(--page-px) py-5 text-left font-bold hover:cursor-pointer hover:bg-panel short:py-3 ${focusInset}`}>
+    <span className="min-w-0 text-[1.75rem] leading-tight tracking-tight">{title}</span>
+    <span className="text-[13px] text-muted">{detail}</span>
+  </button>
+)
+
+const THEMES: { value: ThemeChoice, label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
+
+/**
  * Main navigation menu.
  * @param setScreen - Function to set the current screen.
  */
-const Menu = ({ setScreen }: { setScreen: (screen: Screen) => void }) => {
+const Menu = ({ setScreen, theme, setTheme }: {
+  setScreen: (screen: Screen) => void
+  theme: ThemeChoice
+  setTheme: (theme: ThemeChoice) => void
+}) => {
   // focus the heading when coming back from another screen, so the change is announced
   const headingRef = useFocusOnChange<HTMLHeadingElement>()
+  const [saved] = useState(() => loadWorkouts().length)
+  const exerciseCount = useExerciseCount()
+
   return (
-    // same as Layout: side padding (--page-px) outside, content capped at max-w-2xl inside,
-    // so the menu column is exactly as wide as every other screen's
-    <div className="flex w-full flex-1 justify-center px-(--page-px)">
-    <main className="flex w-full max-w-2xl flex-col justify-center gap-10 py-12">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col pb-[env(safe-area-inset-bottom)]">
       <title>WorkMeOut</title>
-      <header className="flex flex-col gap-2">
-        {/* Logo tile beside the title, hidden for now. To bring it back, wrap the h1 in
-            <div className="flex items-center gap-3 sm:gap-4"> and put this before it:
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-bg sm:size-14 sm:rounded-2xl">
-            <LogoMark className="size-7 sm:size-8" />
-          </span>
-        */}
-        <h1 ref={headingRef} tabIndex={-1} className="min-w-0 text-[clamp(2.25rem,11vw,3.25rem)] font-bold leading-tight tracking-tight focus:outline-none">
-          WorkMeOut
+      <header className="flex flex-col gap-4 px-(--page-px) pt-16 pb-8 short:gap-2 short:pt-6 short:pb-4">
+        <h1 ref={headingRef} tabIndex={-1} aria-label="WorkMeOut" className="text-[clamp(3.5rem,19vw,4.75rem)] font-bold leading-[0.9] tracking-tighter focus:outline-none">
+          Work<br />me out<Dot />
         </h1>
-        <p className="text-lg text-white/75">A simple, no-fuss way to work out.</p>
+        <p className="text-lg text-muted">No fuss. Just go.</p>
       </header>
-      <nav aria-label="Main">
-        <ul className="flex flex-col gap-5">
-          <li>
-            <MenuCard primary onClick={() => { setScreen('session') }} title="Let's go" description="Start a workout" icon={<PlayIcon />} />
-          </li>
-          <li>
-            <MenuCard onClick={() => { setScreen('workouts') }} title="Workouts" description="Build and edit your routines" icon={<ListIcon />} />
-          </li>
-          <li>
-            <MenuCard onClick={() => { setScreen('exercises') }} title="Exercises" description="Browse moves and add your own" icon={<DumbbellIcon />} />
-          </li>
-        </ul>
+      <nav aria-label="Main" className="flex flex-1 flex-col">
+        {/* takes all the space under the title, so the main action is the biggest thing to read and to tap */}
+        <button
+          type="button"
+          onClick={() => setScreen('session')}
+          className={`flex w-full flex-1 flex-col justify-end gap-4 px-(--page-px) pt-4 pb-6 text-left font-bold hover:cursor-pointer hover:bg-panel short:gap-2 short:pb-3 ${focusInset}`}
+        >
+          {/* sized by width and height, so it stays large without pushing the rows off a short screen */}
+          <span className="pb-[0.1em] text-[clamp(3.5rem,min(34vw,18dvh),9rem)] leading-[0.85] tracking-tighter">Let's <br />go<Dot /></span>
+          <span className="flex w-full items-end justify-between gap-4 text-base text-muted">
+            <span>Start a workout</span>
+            <span aria-hidden="true" className="text-5xl leading-none text-fg short:text-3xl">↗</span>
+          </span>
+        </button>
+        <MenuRow title="Workouts" detail={saved > 0 ? `${saved} saved` : ''} onClick={() => setScreen('workouts')} />
+        <MenuRow title="Exercises" detail={exerciseCount === null ? '' : String(exerciseCount)} onClick={() => setScreen('exercises')} />
       </nav>
+      <div role="group" aria-label="Theme" className="flex border-t-2 border-fg">
+        {THEMES.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={theme === value}
+            onClick={() => setTheme(value)}
+            className={`min-h-12 flex-1 text-sm font-bold hover:cursor-pointer ${focusInset} ${theme === value ? 'bg-fg text-bg' : 'hover:bg-panel'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </main>
-    </div>
   )
 }
 

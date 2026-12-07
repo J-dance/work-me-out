@@ -22,7 +22,7 @@ export default function ExerciseImage({ src, alt, className, loading }: Props) {
 
   if (failed && failed.src === src && failed.online === online) {
     return (
-      <div role="img" aria-label={alt} className={`${className ?? ''} flex min-h-24 items-center justify-center border-2 border-outline p-4 text-center text-sm opacity-70`}>
+      <div role="img" aria-label={alt} className={`${className ?? ''} flex min-h-24 items-center justify-center bg-panel p-4 text-center text-sm text-muted`}>
         {online ? "Image couldn't load" : 'Image not saved for offline use yet'}
       </div>
     )

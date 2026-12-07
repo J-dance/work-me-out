@@ -47,7 +47,7 @@ exercisesPromise.catch(() => {})
 function Spinner() {
   return (
     <main>
-      <p role="status">Loading exercises…</p>
+      <p role="status" className="px-(--page-px) py-6 text-center font-bold">Loading exercises…</p>
     </main>
   )
 }

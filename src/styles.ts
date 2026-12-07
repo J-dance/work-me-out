@@ -1,61 +1,51 @@
 /**
- * Shared Tailwind class strings, so every screen uses the same buttons, inputs, cards and chips.
+ * Shared Tailwind class strings, so every screen uses the same buttons, inputs and rules.
+ * The look: square corners, 2px rules, big type, and an orange full stop on the main action.
  * Full class names only (no string building inside a class), so Tailwind can find them.
  */
 import type { BodyArea } from './types'
 
-/** Keyboard focus ring used by every control. */
-export const focusRing = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary'
+/** Keyboard focus ring for controls with space around them. */
+export const focusRing = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent-text'
 
-/** Main action: filled pink with dark text (4.7:1). Lighter on hover so the text keeps its contrast. */
-export const primaryButton = `rounded-full bg-primary px-6 py-2.5 font-semibold text-bg hover:cursor-pointer hover:bg-[#ea8692] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-primary ${focusRing}`
+/** Focus ring drawn inside, for edge-to-edge rows and bars where an outer ring would be cut off. */
+export const focusInset = 'focus-visible:outline-3 focus-visible:-outline-offset-6 focus-visible:outline-current'
 
-/** Everything else: a soft pill on the surface colour. */
-export const softButton = `rounded-full bg-surface px-5 py-2.5 hover:cursor-pointer hover:bg-tertiary ${focusRing}`
+/** The orange full stop that marks a main action. Add to a button's classes. */
+export const accentStop = "after:text-accent after:content-['.']"
 
-/** Soft pill for use on top of a surface card, where the normal soft button would vanish. */
-export const softButtonOnCard = `rounded-full bg-bg/60 px-5 py-2.5 hover:cursor-pointer hover:bg-tertiary ${focusRing}`
+/** Main action: a 2px box with the orange full stop. In bars, drop the sides that touch an edge (border-y-0 etc.). */
+export const primaryButton = `min-h-12 border-2 border-fg px-5 font-bold hover:cursor-pointer hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${accentStop} ${focusInset}`
 
-/** Round icon button (close, info, remove). Size it with size-* where used. */
-export const iconButton = `grid shrink-0 place-items-center rounded-full bg-surface hover:cursor-pointer hover:bg-tertiary ${focusRing}`
+/** Everything else: a 2px box. */
+export const outlineButton = `min-h-12 border-2 border-fg px-4 font-bold hover:cursor-pointer hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`
 
-/** "+ Add something" button: dashed outline, fills softly on hover. */
-export const dashedButton = `rounded-2xl border-2 border-dashed border-outline p-4 font-semibold hover:cursor-pointer hover:border-primary hover:bg-surface ${focusRing}`
+/** Square button holding one symbol (close, info, add). */
+export const iconButton = `grid size-12 shrink-0 place-items-center border-2 border-fg font-bold hover:cursor-pointer hover:bg-panel disabled:cursor-default disabled:opacity-30 ${focusRing}`
 
-/** Text inputs and selects. The outline border is kept for 3:1 against bg. */
-export const input = 'rounded-xl border-2 border-outline bg-bg px-3 py-2 focus:border-primary focus:outline-none'
+/** Orange text link-style button (delete, clear). */
+export const textButton = `min-h-11 font-bold text-accent-text hover:cursor-pointer hover:underline ${focusRing}`
 
-/** Soft panel for list items and grouped content. */
-export const card = 'rounded-2xl bg-surface'
+/** Text inputs and selects. text-base (16px): anything smaller makes iOS Safari zoom the page on focus. */
+export const input = 'min-h-12 border-2 border-fg bg-bg px-3 text-base font-bold focus:outline-3 focus:outline-accent-text'
 
 /** Small heading over a group of controls. */
-export const fieldLabel = 'text-sm text-white/75'
+export const fieldLabel = 'text-[13px] font-bold text-muted'
 
-/** Display chip per body area: pastel text on a tint of itself. */
-export const AREA_CHIP: Record<BodyArea, string> = {
-  chest: 'bg-area-chest/15 text-area-chest',
-  shoulders: 'bg-area-shoulders/15 text-area-shoulders',
-  back: 'bg-area-back/15 text-area-back',
-  arms: 'bg-area-arms/15 text-area-arms',
-  core: 'bg-area-core/15 text-area-core',
-  glutes: 'bg-area-glutes/15 text-area-glutes',
-  legs: 'bg-area-legs/15 text-area-legs',
+/** A tappable row in a list, separated by a soft rule. */
+export const listRow = 'relative border-t-2 border-line px-(--page-px) py-4 hover:bg-panel has-[button:focus-visible]:outline-3 has-[button:focus-visible]:-outline-offset-3 has-[button:focus-visible]:outline-accent-text'
+
+/** Square swatch colour per body area. */
+export const AREA_SWATCH: Record<BodyArea, string> = {
+  chest: 'bg-area-chest',
+  shoulders: 'bg-area-shoulders',
+  back: 'bg-area-back',
+  arms: 'bg-area-arms',
+  core: 'bg-area-core',
+  glutes: 'bg-area-glutes',
+  legs: 'bg-area-legs',
 }
 
-/** Selected toggle chip per body area: solid pastel with dark text (8:1 or more). */
-export const AREA_FILL: Record<BodyArea, string> = {
-  chest: 'bg-area-chest text-bg',
-  shoulders: 'bg-area-shoulders text-bg',
-  back: 'bg-area-back text-bg',
-  arms: 'bg-area-arms text-bg',
-  core: 'bg-area-core text-bg',
-  glutes: 'bg-area-glutes text-bg',
-  legs: 'bg-area-legs text-bg',
-}
-
-/**
- * Toggle chip (filters). Off: outlined. On: filled, with `fill` choosing the colour (pink by default,
- * or an area's pastel), so the state shows by fill as well as colour.
- */
-export const toggleChip = (selected: boolean, fill = 'bg-primary text-bg') =>
-  `rounded-full border-2 px-3 py-1 text-sm capitalize hover:cursor-pointer ${focusRing} ${selected ? `border-transparent font-medium ${fill}` : 'border-outline hover:bg-surface'}`
+/** Toggle chip (filters). Off: outlined. On: inverted. */
+export const toggleChip = (selected: boolean) =>
+  `flex min-h-11 items-center gap-1.5 border-2 border-fg px-3 text-sm capitalize hover:cursor-pointer ${focusRing} ${selected ? 'bg-fg font-bold text-bg' : 'hover:bg-panel'}`

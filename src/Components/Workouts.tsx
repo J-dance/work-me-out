@@ -8,13 +8,12 @@ import CustomExerciseForm, { type CustomExerciseDraft } from "./CustomExerciseFo
 import { InfoButton } from "./Buttons"
 import { imgBase } from "./ExerciseProvider"
 import { DataNote } from "./Notices"
-import { MuscleChip } from "./ExerciseBits"
+import { MuscleChip, Swatch } from "./ExerciseBits"
+import ActionBar from "./ActionBar"
+import { Dot } from "./Layout"
 import WorkoutCard from "./WorkoutCard"
 import RecommendedWorkouts from "./RecommendedWorkouts"
-import { AREA_FILL, card, dashedButton, fieldLabel, focusRing, iconButton, input, primaryButton, softButton, toggleChip } from "../styles"
-
-/** Gap between list items in px. Must match the `gap-3` on the step list. */
-const LIST_GAP = 12
+import { fieldLabel, focusInset, focusRing, iconButton, input, listRow, outlineButton, primaryButton, textButton, toggleChip } from "../styles"
 
 /** Max exercises shown in the picker at once, keeps the list fast. */
 const PICKER_LIMIT = 50
@@ -102,23 +101,25 @@ const FocusSelect = ({ value, onChange }: { value: Focus, onChange: React.Dispat
       <span id={`${id}-areas`} className={`mt-2 ${fieldLabel}`}>Body areas</span>
       <div role="group" aria-labelledby={`${id}-areas`} className="flex flex-wrap gap-2">
         {bodyAreaNames.map((area) => (
-          <button key={area} type="button" aria-pressed={value.areas.includes(area)} onClick={() => toggleArea(area)} className={toggleChip(value.areas.includes(area), AREA_FILL[area])}>
+          <button key={area} type="button" aria-pressed={value.areas.includes(area)} onClick={() => toggleArea(area)} className={toggleChip(value.areas.includes(area))}>
+            <Swatch area={area} />
             {area}
           </button>
         ))}
       </div>
       {muscleOptions.length > 0 && (
-        <div role="group" aria-labelledby={`${id}-muscles`} className="mt-1 flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-3">
+        <div role="group" aria-labelledby={`${id}-muscles`} className="mt-1 flex flex-wrap items-center gap-2 bg-panel p-3">
           <span id={`${id}-muscles`} className={fieldLabel}>Muscles:</span>
           {muscleOptions.map(({ muscle, area }) => (
-            <button key={muscle} type="button" aria-pressed={value.muscles.includes(muscle)} onClick={() => toggleMuscle(muscle)} className={toggleChip(value.muscles.includes(muscle), AREA_FILL[area])}>
+            <button key={muscle} type="button" aria-pressed={value.muscles.includes(muscle)} onClick={() => toggleMuscle(muscle)} className={toggleChip(value.muscles.includes(muscle))}>
+              <Swatch area={area} />
               {muscle}
             </button>
           ))}
         </div>
       )}
       {hasFilters && (
-        <button type="button" onClick={() => onChange(emptyFocus)} className="mt-1 self-start text-sm underline hover:text-primary">
+        <button type="button" onClick={() => onChange(emptyFocus)} className={`self-start text-sm ${textButton}`}>
           Clear filters
         </button>
       )}
@@ -153,14 +154,17 @@ const describeSets = (step: ExerciseStep): string => {
  * Whole-number input that allows the field to be temporarily empty while typing.
  * Only valid values are passed to onChange; on blur the field snaps back to the last valid value.
  */
-const NumberField = ({ label, value, onChange, min = 0, max, optional = false, suffix }: {
+const NumberField = ({ label, value, onChange, min = 0, max, optional = false, seconds = false, spokenLabel = label }: {
   label: string
   value: number | null
   onChange: (value: number | null) => void
   min?: number
   max?: number
   optional?: boolean
-  suffix?: string
+  /** The value is in seconds: shown as "(s)" after the label */
+  seconds?: boolean
+  /** Fuller label for screen readers, when the visible one is shortened to fit */
+  spokenLabel?: string
 }) => {
   const [text, setText] = useState(value?.toString() ?? '')
   // resync the text if the value changes from outside this input
@@ -183,28 +187,24 @@ const NumberField = ({ label, value, onChange, min = 0, max, optional = false, s
   }
 
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-sm">
-      <span className="text-white/75">
-        {label}
-        {suffix && <span className="sr-only"> ({suffix === 's' ? 'seconds' : suffix})</span>}
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className={`whitespace-nowrap ${fieldLabel}`}>
+        <span aria-hidden="true">{label}{seconds && ' (s)'}</span>
+        <span className="sr-only">{spokenLabel}{seconds && ' (seconds)'}</span>
       </span>
-      <span className="flex items-center overflow-hidden rounded-xl border-2 border-outline bg-bg focus-within:border-primary">
-        {/* type="text" + inputMode: same numeric keypad on phones, but no desktop spinners,
-            no scroll-wheel changes, and Firefox can't accept letters. Range is checked in handleChange. */}
-        <input
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          autoComplete="off"
-          value={text}
-          placeholder={optional ? '—' : undefined}
-          onChange={(e) => handleChange(e.target.value)}
-          onBlur={() => setText(value?.toString() ?? '')}
-          // text-base (16px): anything smaller makes iOS Safari zoom the page on focus
-          className="w-full min-w-0 bg-bg px-3 py-2 text-base focus:outline-none"
-        />
-        {suffix && <span aria-hidden="true" className="pr-3 text-white/75">{suffix}</span>}
-      </span>
+      {/* type="text" + inputMode: same numeric keypad on phones, but no desktop spinners,
+          no scroll-wheel changes, and Firefox can't accept letters. Range is checked in handleChange. */}
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        value={text}
+        placeholder={optional ? '—' : undefined}
+        onChange={(e) => handleChange(e.target.value)}
+        onBlur={() => setText(value?.toString() ?? '')}
+        className={`w-full min-w-0 text-fg ${input} px-2`}
+      />
     </label>
   )
 }
@@ -227,19 +227,19 @@ const DragHandle = ({ handleProps, label }: { handleProps: HandleProps, label: s
     aria-label={`Reorder ${label}`}
     aria-description="Use the up and down arrow keys to move"
     data-drag-handle
-    className={`flex shrink-0 cursor-grab touch-none items-center self-stretch rounded-lg px-1 text-xl text-white/60 hover:text-white focus-visible:text-white active:cursor-grabbing sm:px-2 ${focusRing}`}
+    className={`flex min-h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-xl active:cursor-grabbing ${focusInset}`}
     {...handleProps}
   >
     <span aria-hidden="true">⠿</span>
   </button>
 )
 
-const RemoveButton = ({ onClick, label }: { onClick: () => void, label: string }) => (
+const RemoveButton = ({ onClick, label, className }: { onClick: () => void, label: string, className: string }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label={`Remove ${label}`}
-    className={`size-9 self-start bg-bg/60 text-sm ${iconButton}`}
+    className={className}
   >
     <span aria-hidden="true">✕</span>
   </button>
@@ -258,71 +258,72 @@ const ExerciseStepCard = ({ step, exercise, onChange, onRemove, onAddRestAfter, 
   const update = <K extends keyof ExerciseStep>(key: K) => (value: ExerciseStep[K]) => onChange({ ...step, [key]: value })
 
   return (
-    <div className={`flex gap-1 ${card} p-3 sm:gap-2 sm:p-4`}>
-      <DragHandle handleProps={handleProps} label={name} />
-      <div className="flex min-w-0 grow flex-col gap-3">
-        <header className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="font-semibold leading-snug wrap-break-word">{name}</h3>
-            <p className="text-sm text-white/75">{describeSets(step)}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {exercise && <InfoButton onClick={onInfo} label={name} className={`size-9 bg-bg/60 ${iconButton}`} />}
-            <RemoveButton onClick={onRemove} label={name} />
-          </div>
-        </header>
-
-        {/* 3 across normally; drops to 2 (then 1) on mini screens rather than squashing the inputs */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
-          <NumberField label="Sets" value={step.sets} min={1} max={50} onChange={(v) => v !== null && update('sets')(v)} />
-          <NumberField label="Reps" value={step.reps} min={1} optional onChange={update('reps')} />
-          <NumberField label="Time" value={step.duration} min={1} optional suffix="s" onChange={update('duration')} />
+    <div className="flex flex-col gap-3 border-t-2 border-fg px-(--page-px) py-4">
+      <header className="flex items-center gap-2">
+        <DragHandle handleProps={handleProps} label={name} />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-bold leading-snug wrap-break-word">{name}</h3>
+          <p className="text-[13px] text-muted">{describeSets(step)}</p>
         </div>
+        {exercise && <InfoButton onClick={onInfo} label={name} className={iconButton} />}
+        <RemoveButton onClick={onRemove} label={name} className={iconButton} />
+      </header>
 
+      <div className="grid grid-cols-4 gap-2">
+        <NumberField label="Sets" value={step.sets} min={1} max={50} onChange={(v) => v !== null && update('sets')(v)} />
+        <NumberField label="Reps" value={step.reps} min={1} optional onChange={update('reps')} />
+        <NumberField label="Time" value={step.duration} min={1} optional seconds onChange={update('duration')} />
         {step.sets > 1 && (
-          <div className="max-w-40">
-            <NumberField label="Rest between sets" value={step.restBetweenSets} suffix="s" onChange={(v) => v !== null && update('restBetweenSets')(v)} />
-          </div>
+          <NumberField label="Rest" spokenLabel="Rest between sets" value={step.restBetweenSets} seconds onChange={(v) => v !== null && update('restBetweenSets')(v)} />
         )}
+      </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          {/* always rendered so screen readers pick up the message when it appears */}
-          <span role="status" className="text-primary">
-            {!isStepValid(step) && `${name}: set reps and/or time`}
-          </span>
-          <button type="button" onClick={onAddRestAfter} aria-label={`Add rest after ${name}`} className={`rounded-full bg-bg/60 px-3 py-1 hover:cursor-pointer hover:bg-tertiary ${focusRing}`}>
-            + Rest after
-          </button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        {/* always rendered so screen readers pick up the message when it appears */}
+        <span role="status" className="font-bold text-accent-text">
+          {!isStepValid(step) && `${name}: set reps and/or time`}
+        </span>
+        <button type="button" onClick={onAddRestAfter} aria-label={`Add rest after ${name}`} className={`-my-2 min-h-11 font-bold hover:cursor-pointer hover:underline ${focusRing}`}>
+          + Rest after
+        </button>
       </div>
     </div>
   )
 }
 
+/** A rest between exercises: a thin inverted bar, with the duration field behind Edit. */
 const RestStepCard = ({ step, label, onChange, onRemove, handleProps }: {
   step: RestStep
   label: string
   onChange: (step: RestStep) => void
   onRemove: () => void
   handleProps: HandleProps
-}) => (
-  <div className="flex items-center gap-1 rounded-2xl border-2 border-dashed border-secondary bg-secondary/15 p-3 sm:gap-2 sm:p-4">
-    <DragHandle handleProps={handleProps} label={label} />
-    {/* on mini screens the duration field wraps under the title instead of crushing it */}
-    <div className="flex min-w-0 grow flex-wrap items-center gap-x-2 gap-y-1">
-      <h3 className="grow whitespace-nowrap font-semibold">
-        <span aria-hidden="true">Rest · {formatDuration(step.duration)}</span>
-        <span className="sr-only">Rest, {speakDuration(step.duration)}</span>
-      </h3>
-      <div className="w-28">
-        <NumberField label="Duration" value={step.duration} min={1} suffix="s" onChange={(v) => v !== null && onChange({ ...step, duration: v })} />
+}) => {
+  const [editing, setEditing] = useState(false)
+  const fieldId = useId()
+  return (
+    <div className="bg-fg text-bg">
+      <div className="flex min-h-12 items-center gap-2 px-(--page-px)">
+        <DragHandle handleProps={handleProps} label={label} />
+        <h3 className="min-w-0 flex-1 font-bold">
+          <span aria-hidden="true">Rest {formatDuration(step.duration)}</span>
+          <span className="sr-only">Rest, {speakDuration(step.duration)}</span>
+        </h3>
+        <button type="button" aria-expanded={editing} aria-controls={fieldId} aria-label={`${editing ? 'Done editing' : 'Edit'} ${label}`} onClick={() => setEditing((v) => !v)} className={`min-h-12 px-3 text-sm font-bold hover:cursor-pointer hover:underline ${focusInset}`}>
+          {editing ? 'Done' : 'Edit'}
+        </button>
+        <RemoveButton onClick={onRemove} label={label} className={`min-h-12 w-11 font-bold hover:cursor-pointer ${focusInset}`} />
+      </div>
+      <div id={fieldId} hidden={!editing} className="border-t-2 border-bg bg-bg px-(--page-px) py-3 text-fg">
+        <div className="w-32">
+          <NumberField label="Duration" value={step.duration} min={1} seconds onChange={(v) => v !== null && onChange({ ...step, duration: v })} />
+        </div>
       </div>
     </div>
-    <RemoveButton onClick={onRemove} label={label} />
-  </div>
-)
+  )
+}
 
-/** height = dragged item's height plus the list gap, i.e. how far the other items shift */
+/** height = dragged item's height, i.e. how far the other items shift */
 type DragState = { from: number, over: number, dy: number, height: number }
 
 /**
@@ -390,7 +391,7 @@ const StepList = ({ steps, setSteps, exercisesById }: {
         startY: e.clientY,
         mids: rects.map((r) => r.top + r.height / 2),
       }
-      setDrag({ from: index, over: index, dy: 0, height: rects[index].height + LIST_GAP })
+      setDrag({ from: index, over: index, dy: 0, height: rects[index].height })
     },
     onPointerMove: (e) => {
       const m = dragMeasure.current
@@ -432,7 +433,7 @@ const StepList = ({ steps, setSteps, exercisesById }: {
     return (
       <>
         {liveRegion}
-        <p className="py-8 text-center text-white/75">No exercises yet. Add one below.</p>
+        <p className="border-t-2 border-fg px-(--page-px) py-8 text-center text-muted">No exercises yet. Add one below.</p>
       </>
     )
   }
@@ -441,7 +442,7 @@ const StepList = ({ steps, setSteps, exercisesById }: {
     <>
       {liveRegion}
       {/* while dragging, a finger/mouse sweeping over other cards shouldn't start a text selection */}
-      <ol className={`flex flex-col gap-3 ${drag ? 'select-none' : ''}`} aria-label="Workout steps">
+      <ol className={`flex flex-col ${drag ? 'select-none' : ''}`} aria-label="Workout steps">
         {steps.map((step, index) => {
           const isDragged = drag?.from === index
           return (
@@ -456,7 +457,7 @@ const StepList = ({ steps, setSteps, exercisesById }: {
                 // only animate the items making room; no transitions on drop so nothing jumps
                 transition: drag && !isDragged ? 'transform 150ms ease' : 'none',
               }}
-              className={isDragged ? 'relative z-10 rounded-2xl opacity-90 shadow-lg shadow-black/50' : 'relative'}
+              className={isDragged ? 'relative z-20 bg-bg outline-2 outline-fg shadow-lg shadow-black/40' : 'relative'}
             >
               {step.type === 'exercise' ? (
                 <ExerciseStepCard
@@ -503,6 +504,8 @@ const ExercisePicker = ({ exercises, focus, setFocus, onPick, onClose }: {
   const deferredSearch = useDeferredValue(search)
   const [info, setInfo] = useState<Exercise | null>(null)
   const [creating, setCreating] = useState(false)
+  const [allFilters, setAllFilters] = useState(false)
+  const filtersId = useId()
   const { add } = useCustomExercises()
 
   useEffect(() => {
@@ -524,63 +527,82 @@ const ExercisePicker = ({ exercises, focus, setFocus, onPick, onClose }: {
       aria-labelledby={titleId}
       // React passes the details modal's close event up to here, so ignore it unless this dialog closed
       onClose={(e) => { if (e.target === e.currentTarget) onClose() }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none overscroll-contain bg-bg text-white backdrop:bg-black/60"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none overscroll-contain bg-bg text-fg backdrop:bg-black/60"
     >
-      {/* same side padding and column width as the screens */}
-      <div className="mx-auto flex max-w-[calc(var(--container-2xl)+2*var(--page-px))] flex-col gap-4 px-(--page-px) py-6">
-        <header className="flex items-center justify-between gap-4">
-          <h2 id={titleId} className="text-[clamp(1.75rem,7vw,2.25rem)] font-bold leading-tight tracking-tight">Add exercise</h2>
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            aria-label="Close exercise picker"
-            className={`size-10 ${iconButton}`}
-          >
+      {/* same column width as the screens */}
+      <div className="mx-auto flex max-w-2xl flex-col">
+        <div className="flex items-center justify-end px-3 py-2">
+          <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close exercise picker" className={iconButton}>
             <span aria-hidden="true">✕</span>
           </button>
-        </header>
-        <input
-          ref={searchRef}
-          type="search"
-          aria-label="Search exercises"
-          placeholder="Search exercises..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className={`w-full ${input}`}
-        />
-        <FocusSelect value={focus} onChange={setFocus} />
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className={dashedButton}
-        >
-          {/* when nothing matches, offer the search text as the name */}
-          {matches.length === 0 && search.trim() ? `+ Create "${search.trim()}"` : '+ Create your own exercise'}
-        </button>
+        </div>
+        <div className="flex flex-col gap-4 px-(--page-px) py-5">
+          <h2 id={titleId} className="text-[clamp(2rem,10vw,2.5rem)] font-bold leading-[0.95] tracking-tighter">Add exercise<Dot /></h2>
+          <input
+            ref={searchRef}
+            type="search"
+            aria-label="Search exercises"
+            placeholder="Search exercises"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className={`w-full ${input}`}
+          />
+          {/* a couple of quick picks and whatever is switched on; everything else is behind "More filters" */}
+          {!allFilters && (
+            <div className="flex flex-wrap gap-2">
+              {[...new Set<Equipment>(['body only', 'dumbbell', ...focus.equipment])].map((item) => {
+                const on = focus.equipment.includes(item)
+                return (
+                  <button key={item} type="button" aria-pressed={on} onClick={() => setFocus((prev) => ({ ...prev, equipment: on ? prev.equipment.filter((e) => e !== item) : [...prev.equipment, item] }))} className={toggleChip(on)}>
+                    {item}
+                  </button>
+                )
+              })}
+              {focus.areas.map((area) => (
+                <button key={area} type="button" aria-pressed="true" onClick={() => setFocus((prev) => ({ ...prev, areas: prev.areas.filter((a) => a !== area), muscles: prev.muscles.filter((m) => !BODY_AREAS[area].includes(m)) }))} className={toggleChip(true)}>
+                  <Swatch area={area} />
+                  {area}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" aria-expanded={allFilters} aria-controls={filtersId} onClick={() => setAllFilters((v) => !v)} className={`self-start text-sm ${textButton}`}>
+            {allFilters ? 'Fewer filters ▴' : 'More filters ▾'}
+          </button>
+          <div id={filtersId} hidden={!allFilters}>
+            <FocusSelect value={focus} onChange={setFocus} />
+          </div>
+          <button type="button" onClick={() => setCreating(true)} className={outlineButton}>
+            {/* when nothing matches, offer the search text as the name */}
+            {matches.length === 0 && search.trim() ? `+ Create "${search.trim()}"` : '+ Create your own'}
+          </button>
+        </div>
         <p role="status" className="sr-only">{matches.length} exercise{matches.length === 1 ? '' : 's'} found</p>
-        <ul className="flex flex-col gap-3" aria-label="Exercises">
+        <ul className="flex flex-col pb-4" aria-label="Exercises">
           {matches.slice(0, PICKER_LIMIT).map((exercise) => (
-            <li key={exercise.id} className={`flex items-center gap-2 ${card} pr-3 transition-colors has-[button:hover]:bg-surface-hover motion-reduce:transition-none`}>
+            <li key={exercise.id} className={`flex items-center gap-2 ${listRow} py-3`}>
               <button
                 type="button"
                 onClick={() => onPick(exercise)}
-                className={`flex min-w-0 grow flex-col gap-2 rounded-2xl py-4 pl-5 text-left hover:cursor-pointer ${focusRing}`}
+                className="flex min-w-0 grow flex-col gap-1.5 text-left hover:cursor-pointer focus-visible:outline-none"
               >
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold leading-snug">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[17px] font-bold leading-snug">
                   {exercise.name}
-                  {exercise.custom && <span className="rounded-full bg-bg/60 px-2 py-0.5 text-xs font-normal text-primary">Yours</span>}
+                  {exercise.custom && <span className="text-xs text-accent-text">Yours</span>}
                 </span>
-                <span className="flex flex-wrap gap-2">
+                <span className="flex flex-wrap gap-x-3 gap-y-1">
                   <span className="sr-only">, works </span>
                   {exercise.primaryMuscles.map((m) => <MuscleChip key={m} muscle={m} />)}
                 </span>
               </button>
-              <InfoButton onClick={() => setInfo(exercise)} label={exercise.name} className={`size-10 bg-bg/60 text-lg ${iconButton}`} />
+              <InfoButton onClick={() => setInfo(exercise)} label={exercise.name} className={iconButton} />
+              {/* a visible target for what tapping the row does; hidden from keyboard and screen readers, which use the row */}
+              <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => onPick(exercise)} className={`text-xl ${iconButton}`}>+</button>
             </li>
           ))}
-          {matches.length === 0 && <li className="py-6 text-center text-white/75">No exercises found.</li>}
+          {matches.length === 0 && <li className="border-t-2 border-line py-6 text-center text-muted">No exercises found.</li>}
           {matches.length > PICKER_LIMIT && (
-            <li className="text-center text-sm text-white/75">
+            <li className="border-t-2 border-line px-(--page-px) pt-4 text-center text-sm text-muted">
               Showing {PICKER_LIMIT} of {matches.length}. Search to narrow down.
             </li>
           )}
@@ -610,12 +632,11 @@ const ExercisePicker = ({ exercises, focus, setFocus, onPick, onClose }: {
 /**
  * Build or edit a single workout.
  */
-const WorkoutEditor = ({ initial, isNew, exercises, onSave, onDelete, onCancel }: {
+const WorkoutEditor = ({ initial, isNew, exercises, onSave, onCancel }: {
   initial: Workout
   isNew: boolean
   exercises: Exercise[]
   onSave: (workout: Workout) => void
-  onDelete: () => void
   onCancel: () => void
 }) => {
   const [name, setName] = useState(initial.name)
@@ -625,7 +646,8 @@ const WorkoutEditor = ({ initial, isNew, exercises, onSave, onDelete, onCancel }
   // collapsed for a new workout to keep the screen calm; open when editing one that already has filters
   const [showFilters, setShowFilters] = useState(() => !isNew && (focus.areas.length > 0 || focus.equipment.length > 0))
   const filtersId = useId()
-  const filterCount = focus.equipment.length + focus.areas.length + focus.muscles.length
+  // what's switched on, shown while the filters are closed
+  const filterSummary = [...focus.equipment, ...focus.areas, ...focus.muscles].join(', ')
 
   const exercisesById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
 
@@ -636,53 +658,52 @@ const WorkoutEditor = ({ initial, isNew, exercises, onSave, onDelete, onCancel }
   const save = () => onSave({ ...initial, name: name.trim() || 'Untitled workout', bodyAreas: focus.areas, muscles: focus.muscles, equipment: focus.equipment, steps })
 
   return (
-    <section className="flex w-full max-w-2xl grow flex-col gap-4">
-      <input
-        type="text"
-        aria-label="Workout name"
-        placeholder="Workout name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        className={`w-full text-xl font-semibold ${input}`}
-      />
+    <section className="mx-auto flex w-full max-w-2xl grow flex-col">
+      <div className="flex flex-col gap-4 px-(--page-px) pb-4">
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>Name</span>
+          <input
+            type="text"
+            placeholder="Workout name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={`w-full text-lg ${input}`}
+          />
+        </label>
 
-      <div className="flex flex-col gap-3">
         <h2>
           <button
             type="button"
             aria-expanded={showFilters}
             aria-controls={filtersId}
             onClick={() => setShowFilters((v) => !v)}
-            className={`flex w-full items-center justify-between gap-3 rounded-2xl bg-surface px-5 py-3 text-left hover:cursor-pointer hover:bg-tertiary ${focusRing}`}
+            className={`flex w-full items-center justify-between gap-3 py-2 text-left ${outlineButton}`}
           >
-            <span className="flex flex-col">
-              <span className="font-semibold">
-                Filter exercises
-                {!showFilters && filterCount > 0 && <span className="font-normal text-primary"> ({filterCount})</span>}
-              </span>
-              <span className="text-sm text-white/75">What you have and what to work</span>
+            <span className="min-w-0">
+              Filter exercises
+              {!showFilters && filterSummary && <span className="font-medium text-muted">: {filterSummary}</span>}
             </span>
-            <span aria-hidden="true" className={`text-sm transition-transform motion-reduce:transition-none ${showFilters ? 'rotate-180' : ''}`}>▾</span>
+            <span aria-hidden="true">{showFilters ? '▴' : '▾'}</span>
           </button>
         </h2>
         <div id={filtersId} hidden={!showFilters}>
           <FocusSelect value={focus} onChange={setFocus} />
         </div>
-      </div>
 
-      <h2 className="sr-only">Steps</h2>
-      <p className="mt-2 text-sm text-white/75">
-        {exerciseSteps.length} exercise{exerciseSteps.length === 1 ? '' : 's'} · {totalSets} set{totalSets === 1 ? '' : 's'} · ~{formatDuration(estimateSeconds(steps))}
-      </p>
+        <h2 className="sr-only">Steps</h2>
+        <p className="text-sm font-bold">
+          {exerciseSteps.length} exercise{exerciseSteps.length === 1 ? '' : 's'} · {totalSets} set{totalSets === 1 ? '' : 's'} · ~{formatDuration(estimateSeconds(steps))}
+        </p>
+      </div>
 
       <StepList steps={steps} setSteps={setSteps} exercisesById={exercisesById} />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 border-y-2 border-fg">
         <button
           type="button"
           onClick={() => setPicking(true)}
           aria-label="Add exercise"
-          className={dashedButton}
+          className={`min-h-16 border-r-2 border-fg font-bold hover:cursor-pointer hover:bg-panel ${focusInset}`}
         >
           + Exercise
         </button>
@@ -691,36 +712,14 @@ const WorkoutEditor = ({ initial, isNew, exercises, onSave, onDelete, onCancel }
           onClick={() => setSteps((prev) => [...prev, newRestStep()])}
           disabled={steps.length === 0}
           aria-label="Add rest"
-          className={`rounded-2xl border-2 border-dashed border-secondary p-4 font-semibold hover:cursor-pointer hover:bg-secondary/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${focusRing}`}
+          className={`min-h-16 font-bold hover:cursor-pointer hover:bg-panel disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${focusInset}`}
         >
           + Rest
         </button>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={save}
-            disabled={!canSave}
-            className={primaryButton}
-          >
-            Save
-          </button>
-          <button type="button" onClick={onCancel} className={softButton}>
-            Cancel
-          </button>
-        </div>
-        {!isNew && (
-          <button
-            type="button"
-            onClick={() => { if (confirm(`Delete "${initial.name}"?`)) onDelete() }}
-            className="rounded-full px-3 py-2 text-sm underline hover:cursor-pointer hover:text-primary"
-          >
-            Delete workout
-          </button>
-        )}
-      </div>
+      <div className="min-h-6 flex-1" />
+      <ActionBar onCancel={onCancel} onSave={save} disabled={!canSave} />
 
       {picking && (
         <ExercisePicker
@@ -764,8 +763,19 @@ export default function Workouts({ setScreen }: { setScreen: (screen: Screen) =>
 
   const isNew = editing !== null && !workouts.some((w) => w.id === editing.id)
 
+  const deleteWorkout = () => {
+    if (!editing || !confirm(`Delete "${editing.name}"?`)) return
+    persist(workouts.filter((w) => w.id !== editing.id))
+    setEditing(null)
+  }
+
   return (
-    <Layout setScreen={setScreen} title={editing ? (isNew ? 'New workout' : 'Edit workout') : 'Workouts'}>
+    <Layout
+      setScreen={setScreen}
+      title={editing ? (isNew ? 'New workout' : 'Edit workout') : 'Workouts'}
+      back={editing ? { label: 'Workouts', onClick: () => setEditing(null) } : undefined}
+      action={editing && !isNew ? <button type="button" onClick={deleteWorkout} aria-label="Delete workout" className={textButton}>Delete</button> : undefined}
+    >
       {editing ? (
         <WorkoutEditor
           key={editing.id}
@@ -776,26 +786,21 @@ export default function Workouts({ setScreen }: { setScreen: (screen: Screen) =>
             persist(isNew ? [...workouts, workout] : workouts.map((w) => (w.id === workout.id ? workout : w)))
             setEditing(null)
           }}
-          onDelete={() => {
-            persist(workouts.filter((w) => w.id !== editing.id))
-            setEditing(null)
-          }}
           onCancel={() => setEditing(null)}
         />
       ) : (
-        <section className="flex w-full max-w-2xl grow flex-col gap-3">
-          {/* same place and style as "+ New exercise" on the Exercises screen */}
-          <button type="button" className={`w-full ${dashedButton}`} onClick={() => setEditing(newWorkout())}>
+        <section className="mx-auto flex w-full max-w-2xl grow flex-col">
+          <button type="button" className={`${primaryButton} min-h-16 w-full border-x-0 text-left text-xl`} onClick={() => setEditing(newWorkout())}>
             + New workout
           </button>
           {workouts.length > 0 ? (
-            <ul className="flex w-full flex-col gap-3">
+            <ul className="flex w-full flex-col [&>li:first-child]:border-t-0">
               {workouts.map((workout) => (
                 <WorkoutCard key={workout.id} workout={workout} actionLabel="Edit" onSelect={() => setEditing(workout)} />
               ))}
             </ul>
           ) : (
-            <p className="py-6 text-center text-white/75">No workouts yet.</p>
+            <p className="px-(--page-px) py-8 text-center text-muted">No workouts yet.</p>
           )}
           <DataNote />
           {/* opens a copy under a new id, so the editor treats it as a new workout and the original never changes */}

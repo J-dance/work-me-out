@@ -1,6 +1,7 @@
 import { Component, useEffect } from "react"
 import { ExercisesLoadError } from "../errors"
 import { useOnline } from "../utils"
+import { outlineButton, primaryButton } from "../styles"
 
 /**
  * Explains a failed exercise load. Offline usually means the exercise list was never saved on
@@ -19,7 +20,7 @@ function LoadFailedHelp() {
   }, [])
 
   return (
-    <p className="opacity-70">
+    <p className="leading-normal text-muted">
       {online
         ? "Check your internet connection and try again."
         : "You're offline, and the exercise list hasn't been saved on this device yet. Connect to the internet once and WorkMeOut will keep working offline after that. This page will retry when you're back online."}
@@ -62,29 +63,27 @@ export default class ScreenErrorBoundary extends Component<Props, State> {
     const loadFailed = error instanceof ExercisesLoadError
 
     return (
-      <main role="alert" className="flex flex-col items-center gap-4 px-(--page-px) py-6 text-center">
-        <h1 className="text-2xl">{loadFailed ? "Couldn't load exercises" : "Something went wrong"}</h1>
+      <main role="alert" className="mx-auto flex w-full max-w-2xl flex-col items-start gap-4 px-(--page-px) py-10">
+        <h1 className="text-4xl font-bold leading-none tracking-tight">
+          {loadFailed ? "Couldn't load exercises" : "Something went wrong"}<span aria-hidden="true" className="text-accent">.</span>
+        </h1>
         {loadFailed
           ? <LoadFailedHelp />
-          : <p className="opacity-70">This screen hit an unexpected error.</p>}
-        <div className="flex gap-2">
-          {this.props.onBackToMenu && (
-            <button
-              type="button"
-              onClick={this.props.onBackToMenu}
-              className="border-2 border-outline px-4 py-2 hover:border-primary"
-            >
-              Back to menu
-            </button>
-          )}
+          : <p className="text-muted">This screen hit an unexpected error.</p>}
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             // the exercise fetch runs once at module load, so a reload is what retries it
             onClick={() => window.location.reload()}
-            className="border-2 border-outline px-4 py-2 hover:border-primary"
+            className={primaryButton}
           >
             {loadFailed ? "Try again" : "Reload"}
           </button>
+          {this.props.onBackToMenu && (
+            <button type="button" onClick={this.props.onBackToMenu} className={outlineButton}>
+              Back to menu
+            </button>
+          )}
         </div>
       </main>
     )

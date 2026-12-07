@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react"
 import type { BodyArea, Category, Exercise, Level, Muscle } from '../types'
 import { BODY_AREAS, EQUIPMENT, lockScroll, newCustomExerciseId } from "../utils"
-import { AREA_FILL, fieldLabel, focusRing, iconButton, input, primaryButton, softButton, toggleChip } from "../styles"
-import { LevelBars } from "./ExerciseBits"
+import { fieldLabel, focusInset, iconButton, input, textButton, toggleChip } from "../styles"
+import { LevelBars, Swatch } from "./ExerciseBits"
+import { Dot } from "./Layout"
+import ActionBar from "./ActionBar"
 
 /** Every muscle, grouped by body area (chest, shoulders, back…) so each colour forms a run. */
 const MUSCLES = (Object.entries(BODY_AREAS) as [BodyArea, Muscle[]][])
@@ -32,8 +34,7 @@ const fromDraft = (draft: CustomExerciseDraft = {}): Exercise => ({
   custom: true,
 })
 
-// text-base (16px): anything smaller makes iOS Safari zoom the page on focus
-const fieldClass = `w-full min-w-0 text-base capitalize ${input}`
+const fieldClass = `w-full min-w-0 capitalize ${input}`
 
 const MuscleChips = ({ label, value, onChange, disabled = [], secondary = false }: {
   label: string
@@ -41,7 +42,7 @@ const MuscleChips = ({ label, value, onChange, disabled = [], secondary = false 
   onChange: (value: Muscle[]) => void
   /** Shown but not selectable, e.g. secondary muscles already picked as primary */
   disabled?: Muscle[]
-  /** Secondary muscles fill neutral rather than in their area colour, like in the exercise details */
+  /** Secondary muscles get a grey square rather than their area colour, like in the exercise details */
   secondary?: boolean
 }) => {
   const id = useId()
@@ -57,8 +58,9 @@ const MuscleChips = ({ label, value, onChange, disabled = [], secondary = false 
             aria-pressed={value.includes(m)}
             disabled={disabled.includes(m)}
             onClick={() => toggle(m)}
-            className={`${toggleChip(value.includes(m), secondary ? 'bg-white text-bg' : AREA_FILL[area])} disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent`}
+            className={`${toggleChip(value.includes(m))} disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent`}
           >
+            <Swatch area={secondary ? undefined : area} />
             {m}
           </button>
         ))}
@@ -73,7 +75,7 @@ const LevelPicker = ({ value, onChange }: { value: Level, onChange: (level: Leve
   return (
     <div className="flex flex-col gap-1.5">
       <span id={id} className={fieldLabel}>Level</span>
-      <div role="group" aria-labelledby={id} className="grid grid-cols-3 gap-2">
+      <div role="group" aria-labelledby={id} className="grid grid-cols-3 gap-0.5 border-2 border-fg bg-fg">
         {LEVELS.map((level) => {
           const selected = value === level
           return (
@@ -82,7 +84,7 @@ const LevelPicker = ({ value, onChange }: { value: Level, onChange: (level: Leve
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(level)}
-              className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 px-2 py-3 text-sm capitalize hover:cursor-pointer ${focusRing} ${selected ? 'border-primary bg-surface font-medium' : 'border-outline hover:bg-surface'}`}
+              className={`flex flex-col items-center gap-1.5 px-1 py-3 text-sm font-bold capitalize hover:cursor-pointer ${focusInset} ${selected ? 'bg-fg text-bg' : 'bg-bg'}`}
             >
               <LevelBars level={level} />
               {level}
@@ -100,8 +102,8 @@ const Select = <T extends string>({ label, value, options, onChange }: {
   options: T[]
   onChange: (value: T) => void
 }) => (
-  <label className="flex min-w-0 flex-col gap-1.5 text-sm">
-    <span className="text-white/75">{label}</span>
+  <label className="flex min-w-0 flex-col gap-1.5">
+    <span className={fieldLabel}>{label}</span>
     <select value={value} onChange={(e) => onChange(e.target.value as T)} className={fieldClass}>
       {options.map((o) => <option key={o} value={o}>{o}</option>)}
     </select>
@@ -177,24 +179,28 @@ export default function CustomExerciseForm({ initial, draft, onSave, onDelete, u
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={(e) => { if (e.target === e.currentTarget) onClose() }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none overscroll-contain bg-bg text-white backdrop:bg-black/60"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none overscroll-contain bg-bg text-fg backdrop:bg-black/60"
     >
-      {/* same side padding and column width as the screens */}
-      <form onSubmit={save} noValidate className="mx-auto flex max-w-[calc(var(--container-2xl)+2*var(--page-px))] flex-col gap-6 px-(--page-px) py-6">
-        <header className="flex items-center justify-between gap-4">
-          <h2 id={titleId} className="text-[clamp(1.75rem,7vw,2.25rem)] font-bold leading-tight tracking-tight">{initial ? 'Edit exercise' : 'New exercise'}</h2>
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            aria-label="Close without saving"
-            className={`size-10 ${iconButton}`}
-          >
+      {/* same column width as the screens; at least full height so the action bar sits at the bottom */}
+      <form onSubmit={save} noValidate className="mx-auto flex min-h-full max-w-2xl flex-col">
+        <div className="flex items-center justify-between gap-4 px-3 py-2">
+          <div>
+            {initial && onDelete && (
+              <button type="button" onClick={remove} className={`px-2 ${textButton}`}>
+                Delete exercise
+              </button>
+            )}
+          </div>
+          <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Close without saving" className={iconButton}>
             <span aria-hidden="true">✕</span>
           </button>
-        </header>
+        </div>
 
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-white/75">Name</span>
+        <div className="flex flex-1 flex-col gap-5 px-(--page-px) py-5">
+        <h2 id={titleId} className="text-[clamp(2rem,10vw,2.5rem)] font-bold leading-[0.95] tracking-tighter">{initial ? 'Edit exercise' : 'New exercise'}<Dot /></h2>
+
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>Name</span>
           <input
             ref={nameRef}
             type="text"
@@ -202,7 +208,7 @@ export default function CustomExerciseForm({ initial, draft, onSave, onDelete, u
             onChange={(e) => set('name')(e.target.value)}
             aria-invalid={triedSave && !name}
             autoComplete="off"
-            className={`${fieldClass} text-lg font-semibold normal-case aria-invalid:border-primary`}
+            className={`${fieldClass} text-lg normal-case aria-invalid:border-accent-text`}
           />
         </label>
 
@@ -223,34 +229,21 @@ export default function CustomExerciseForm({ initial, draft, onSave, onDelete, u
           secondary
         />
 
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-white/75">How to do it (optional, one step per line)</span>
+        <label className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>How to do it (optional, one step per line)</span>
           <textarea
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}
             rows={5}
-            className={`${fieldClass} normal-case`}
+            className={`${fieldClass} py-3 font-medium normal-case`}
           />
         </label>
 
         {/* always rendered so screen readers pick up the message when it appears; when empty, the negative margin cancels its gap */}
-        <p role="status" className="text-primary empty:-mt-6">{triedSave && problems.join('. ')}</p>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex gap-3">
-            <button type="submit" className={primaryButton}>
-              Save
-            </button>
-            <button type="button" onClick={() => dialogRef.current?.close()} className={softButton}>
-              Cancel
-            </button>
-          </div>
-          {initial && onDelete && (
-            <button type="button" onClick={remove} className="rounded-full px-3 py-2 text-sm underline hover:cursor-pointer hover:text-primary">
-              Delete exercise
-            </button>
-          )}
+        <p role="status" className="font-bold text-accent-text empty:-mt-5">{triedSave && problems.join('. ')}</p>
         </div>
+
+        <ActionBar submit onCancel={() => dialogRef.current?.close()} />
       </form>
     </dialog>
   )

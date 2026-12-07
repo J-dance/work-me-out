@@ -6,6 +6,7 @@ import Exercises from './Components/Exercises'
 import Workouts from './Components/Workouts'
 import Session from './Components/Sessions'
 import { UserContext } from './context'
+import { useTheme } from './theme'
 import ExerciseProvider from './Components/ExerciseProvider'
 import ScreenErrorBoundary from './Components/ScreenErrorBoundary'
 import { InstallNotice, OfflineStatus } from './Components/Notices'
@@ -20,9 +21,10 @@ const SCREEN_TITLES: Record<Screen, string> = {
 function App() {
   const [screen, setScreen] = useState<Screen>('menu')
   const [userData, setUserData] = useState<unknown>(null)
+  const [theme, setTheme] = useTheme()
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-dvh w-full gap-4 bg-bg text-white">
+    <div className="flex min-h-dvh w-full flex-col bg-bg text-fg">
       {/* React 19 hoists <title> into <head> */}
       <title>{SCREEN_TITLES[screen]}</title>
       <UserContext value={{
@@ -42,7 +44,7 @@ function App() {
             key={screen}
             onBackToMenu={screen === 'menu' ? undefined : () => setScreen('menu')}
           >
-            {screen === 'menu' && <Menu setScreen={setScreen} />}
+            {screen === 'menu' && <Menu setScreen={setScreen} theme={theme} setTheme={setTheme} />}
             {screen === 'exercises' && <Exercises setScreen={setScreen} />}
             {screen === 'workouts' && <Workouts setScreen={setScreen} />}
             {screen === 'session' && <Session setScreen={setScreen} />}

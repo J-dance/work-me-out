@@ -9,7 +9,9 @@ import { InfoButton } from "./Buttons";
 import { MuscleChip } from "./ExerciseBits";
 import WorkoutCard from "./WorkoutCard";
 import RecommendedWorkouts from "./RecommendedWorkouts";
-import { card, fieldLabel, focusRing, iconButton, primaryButton, softButton, softButtonOnCard } from "../styles";
+import { fieldLabel, focusInset, iconButton, outlineButton, primaryButton } from "../styles";
+import SectionHeader from "./SectionHeader";
+import { Dot } from "./Layout";
 
 /** One thing to do during a session: a single set of an exercise, or a rest. */
 type Phase =
@@ -90,16 +92,20 @@ const announcePhase = (phase: Phase): string => phase.kind === 'rest'
 export default function Session({ setScreen }: { setScreen: (screen: Screen) => void }) {
   const [workout, setWorkout] = useState<Workout | null>(null)
 
+  if (!workout) {
+    return (
+      <Layout setScreen={setScreen} title="Let's go">
+        <SelectWorkout setWorkout={setWorkout} setScreen={setScreen} />
+      </Layout>
+    )
+  }
+
+  // a running workout takes the whole screen: its own header replaces the menu bar and title
   return (
-    <Layout setScreen={setScreen} title="Let's go">{
-      <section className="flex w-full max-w-2xl grow flex-col gap-4">
-        {
-          workout ?
-            <WorkoutComponent key={workout.id} workout={workout} onExit={() => setWorkout(null)} /> :
-            <SelectWorkout setWorkout={setWorkout} setScreen={setScreen} />
-        }
-      </section>
-    }</Layout>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+      <title>Let's go · WorkMeOut</title>
+      <WorkoutComponent key={workout.id} workout={workout} onExit={() => setWorkout(null)} />
+    </main>
   )
 }
 
@@ -120,8 +126,8 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
   // whether the current step's clock has run yet: a step skipped to while paused hasn't, so Resume gives it the start beep
   const startedRef = useRef(false)
   const headingRef = useFocusOnChange<HTMLHeadingElement>()
-  // the whole session (minus the page footer) fits the screen; below this height it scrolls instead
-  const fillRef = useFillViewport<HTMLDivElement>(MIN_SESSION_HEIGHT)
+  // the whole session fits the screen; below this height it scrolls instead
+  const fillRef = useFillViewport<HTMLDivElement>(MIN_SESSION_HEIGHT, 0)
   // keep the screen on while the workout is running, so the phone locking doesn't pause the timer
   useWakeLock(status === 'running')
 
@@ -169,12 +175,26 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
     return () => timer.stopTimer()
   }, [])
 
+  const header = (count?: string) => (
+    <header className="flex shrink-0 items-center justify-between gap-3 py-2 pr-3 pl-(--page-px)">
+      <h1 ref={headingRef} tabIndex={-1} className="min-w-0 font-bold leading-snug wrap-break-word focus:outline-none">{workout.name}</h1>
+      <div className="flex shrink-0 items-center gap-3">
+        {count && <span className="text-sm tabular-nums text-muted">{count}</span>}
+        <button type="button" onClick={onExit} aria-label="Leave workout" className={iconButton}>
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+    </header>
+  )
+
   if (phases.length === 0) {
     return (
       <>
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold wrap-break-word focus:outline-none">{workout.name}</h2>
-        <p className="text-white/75">This workout has no exercises yet. Add some on the Workouts screen.</p>
-        <button type="button" onClick={onExit} className={`self-start ${softButton}`}>Choose another workout</button>
+        {header()}
+        <div className="flex flex-col items-start gap-4 border-t-2 border-fg px-(--page-px) py-6">
+          <p className="text-muted">This workout has no exercises yet. Add some on the Workouts screen.</p>
+          <button type="button" onClick={onExit} className={outlineButton}>Choose another workout</button>
+        </div>
       </>
     )
   }
@@ -223,55 +243,62 @@ function WorkoutComponent({ workout, onExit }: { workout: Workout, onExit: () =>
     ? 'Workout complete!'
     : status === 'ready' ? '' : `${status === 'paused' ? 'Paused. ' : ''}${announcePhase(phase)}`
 
-  return (
-    // fills the screen height; the current-step card takes up whatever space is left
-    <div ref={fillRef} className="box-border flex flex-col gap-3 pb-[env(safe-area-inset-bottom)] short:gap-2">
-      {/* wraps so "Change workout" drops under a long name on narrow screens instead of running off the edge */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 ref={headingRef} tabIndex={-1} className="min-w-0 text-lg font-semibold leading-snug wrap-break-word focus:outline-none">{workout.name}</h2>
-        <button type="button" onClick={onExit} className={`shrink-0 rounded-full bg-surface px-3 py-1 text-sm hover:cursor-pointer hover:bg-tertiary ${focusRing}`}>Change workout</button>
-      </header>
+  // progress counts sets, one block each
+  const totalSets = phases.filter((p) => p.kind === 'work').length
+  const setsDone = phases.slice(0, index).filter((p) => p.kind === 'work').length
+  const currentSet = setsDone + (phase?.kind === 'work' ? 1 : 0)
 
-      {/* Progress bar */}
+  return (
+    // fills the screen height; the current step takes up whatever space is left
+    <div ref={fillRef} className="box-border flex flex-col pb-[env(safe-area-inset-bottom)]">
+      {header(`Set ${isDone ? totalSets : currentSet}/${totalSets}`)}
+
       <div
-        className="h-2 w-full shrink-0 overflow-hidden rounded-full bg-surface"
+        className={`flex h-2 w-full shrink-0 px-(--page-px) ${totalSets > 30 ? 'gap-px' : 'gap-0.75'}`}
         role="progressbar"
         aria-label="Workout progress"
         aria-valuemin={0}
-        aria-valuemax={phases.length}
-        aria-valuenow={index}
-        aria-valuetext={`${index} of ${phases.length} steps complete`}
+        aria-valuemax={totalSets}
+        aria-valuenow={isDone ? totalSets : setsDone}
+        aria-valuetext={`${isDone ? totalSets : setsDone} of ${totalSets} sets complete`}
       >
-        <div className="h-full rounded-full bg-primary transition-all motion-reduce:transition-none" style={{ width: `${(index / phases.length) * 100}%` }} />
+        {Array.from({ length: totalSets }, (_, i) => (
+          <span key={i} className={`flex-1 ${isDone || i < setsDone ? 'bg-accent' : 'bg-line'}`} />
+        ))}
       </div>
 
       <p role="status" className="sr-only">{announcement}</p>
 
       {isDone ? (
-        <WorkoutComplete onRestart={() => goTo(0, 'ready')} onExit={onExit} />
+        <WorkoutComplete
+          exercises={workout.steps.filter((s) => s.type === 'exercise').length}
+          sets={totalSets}
+          onRestart={() => goTo(0, 'ready')}
+          onExit={onExit}
+        />
       ) : (
         <>
           <CurrentPhase phase={phase} nextWork={nextWork} remaining={remaining} status={status} onInfo={setInfo} />
 
-          {/* main action wider and filled, Back/Skip as soft pills either side */}
-          <div className="grid shrink-0 grid-cols-[1fr_1.4fr_1fr] gap-3" role="group" aria-label="Session controls">
+          <UpNext heading={nextWork ? 'After that' : 'Up next'} next={upNext} then={afterNext} />
+
+          {/* main action wider and ruled off, Back/Skip either side */}
+          <div className="grid shrink-0 grid-cols-[1fr_2fr_1fr] border-t-2 border-fg" role="group" aria-label="Session controls">
             <button
               type="button"
-              onClick={() => goTo(index - 1, status === 'ready' ? 'ready' : 'running')}
+              onClick={() => goTo(index - 1, status)}
               disabled={index === 0}
               aria-label="Previous step"
-              className={`${softButton} px-2 py-3 short:py-2.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface`}
+              className={`min-h-22 font-bold hover:cursor-pointer hover:bg-panel disabled:cursor-not-allowed disabled:opacity-30 short:min-h-16 ${focusInset}`}
             >Back</button>
-            <button type="button" onClick={primary.onClick} className={`${primaryButton} px-2 py-3 text-lg short:py-2.5`}>{primary.label}</button>
+            <button type="button" onClick={primary.onClick} className={`${primaryButton} min-h-22 border-y-0 text-[1.625rem] short:min-h-16`}>{primary.label}</button>
             <button
               type="button"
               aria-label="Skip step"
               onClick={() => goTo(index + 1, status === 'ready' ? 'ready' : status)}
-              className={`${softButton} px-2 py-3 short:py-2.5`}
+              className={`min-h-22 font-bold hover:cursor-pointer hover:bg-panel short:min-h-16 ${focusInset}`}
             >Skip</button>
           </div>
-
-          <UpNext heading={nextWork ? 'After that' : 'Up next'} next={upNext} then={afterNext} />
         </>
       )}
 
@@ -291,9 +318,9 @@ function CurrentPhase({ phase, nextWork, remaining, status, onInfo }: {
   /** Opens the exercise details */
   onInfo: (exercise: Exercise) => void
 }) {
-  const clock = remaining !== null && (
+  const clock = (size: string) => remaining !== null && (
     // role="timer" is not live by default, so it doesn't announce every second
-    <p role="timer" aria-label={phase.kind === 'work' && phase.duration === null ? 'Time elapsed' : 'Time remaining'} className={`text-6xl leading-none font-bold sm:text-7xl tracking-tight tabular-nums select-none ${status === 'paused' ? 'opacity-50' : ''}`}>
+    <p role="timer" aria-label={phase.kind === 'work' && phase.duration === null ? 'Time elapsed' : 'Time remaining'} className={`font-bold leading-none tracking-tighter tabular-nums select-none ${size} ${status === 'paused' ? 'opacity-50' : ''}`}>
       <span aria-hidden="true">{formatDuration(remaining)}</span>
       <span className="sr-only">{speakDuration(remaining)}{status === 'paused' ? ', paused' : ''}</span>
     </p>
@@ -302,68 +329,95 @@ function CurrentPhase({ phase, nextWork, remaining, status, onInfo }: {
   if (phase.kind === 'rest') {
     const headingId = `${phase.key}-next`
     return (
-      // same soft green as rest steps in the workout editor; the next exercise's details fill the space below the clock
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-secondary bg-secondary/15 px-4 py-4 text-center sm:px-5 short:gap-2 short:py-3">
-        <p className={fieldLabel}>{phase.label}</p>
-        {clock}
+      // inverted block, so a rest can be told from a set across the room
+      <div className="mt-3 flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-1 flex-col justify-center gap-1 bg-fg px-(--page-px) py-4 text-bg short:py-2">
+          <h2 className="text-[1.75rem] font-bold leading-tight short:text-xl">{phase.label}</h2>
+          {clock('text-[min(10.5rem,20dvh,36vw)]')}
+        </div>
         {nextWork ? (
-          <section aria-labelledby={headingId} className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-2 border-t border-secondary/40 pt-3 short:pt-2">
-            <h3 id={headingId} className="sr-only">Next exercise</h3>
-            <p className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-white">
-              Next · set {nextWork.set} of {nextWork.sets}{describeWork(nextWork) && ` · ${describeWork(nextWork)}`}
-            </p>
-            <ExerciseDetails phase={nextWork} onInfo={onInfo} headingLevel="h4" />
+          <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-2 pt-3">
+            <ExerciseDetails
+              phase={nextWork}
+              onInfo={onInfo}
+              headingLevel="h3"
+              headingId={headingId}
+              eyebrow={`Next · set ${nextWork.set} of ${nextWork.sets}${describeWork(nextWork) && ` · ${describeWork(nextWork)}`}`}
+            />
           </section>
         ) : (
-          <h3 className="text-3xl font-bold">Breathe</h3>
+          <p className="px-(--page-px) py-4 text-3xl font-bold">Breathe</p>
         )}
       </div>
     )
   }
 
+  // a timed set counts down in the big number; otherwise the reps are the big number,
+  // with the stopwatch underneath once it's running
+  const repsAreHero = phase.duration === null && phase.reps !== null
+
   return (
     // grows to fill the space left on screen; the photos are the part that stretches or shrinks
-    <div className={`flex min-h-0 flex-1 flex-col items-center justify-center gap-3 ${card} px-4 py-4 text-center sm:px-5 short:gap-2 short:py-3`}>
-      <p className="rounded-full bg-primary/15 px-3 py-1 text-sm font-medium text-primary">Set {phase.set} of {phase.sets}</p>
-      <ExerciseDetails phase={phase} onInfo={onInfo} headingLevel="h3" />
-      {phase.reps !== null && <p className="text-3xl font-bold">{phase.reps} <span className="text-xl font-normal text-white/75">reps</span></p>}
-      {clock}
-      {status === 'running' && phase.duration === null && <p className="text-sm text-white/75">Press Done when you finish the set</p>}
+    <div className="flex min-h-0 flex-1 flex-col gap-2 pt-4 short:pt-2">
+      <ExerciseDetails phase={phase} onInfo={onInfo} headingLevel="h2" eyebrow={`Set ${phase.set} of ${phase.sets}`} />
+      <div className="flex shrink-0 flex-1 flex-col items-center justify-center pb-2">
+        {repsAreHero ? (
+          <>
+            <p className="flex items-baseline gap-3 font-bold">
+              <span className="text-[min(12.5rem,20dvh,45vw)] leading-none tracking-tighter">{phase.reps}</span>
+              <span className="text-2xl text-accent-text">reps</span>
+            </p>
+            {status !== 'ready' && (
+              <>
+                {clock('text-4xl')}
+                {status === 'running' && <p className="mt-1 text-sm text-muted">Press Done when you finish the set</p>}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {phase.reps !== null && <p className="text-2xl font-bold text-accent-text">{phase.reps} reps</p>}
+            {clock('text-[min(10.5rem,18dvh,36vw)]')}
+          </>
+        )}
+      </div>
     </div>
   )
 }
 
 /** An exercise's name, info button, main muscles and photos. Used for the current set, and for the next one during a rest. */
-function ExerciseDetails({ phase, onInfo, headingLevel: Heading }: {
+function ExerciseDetails({ phase, onInfo, headingLevel: Heading, headingId, eyebrow }: {
   phase: WorkPhase
   onInfo: (exercise: Exercise) => void
-  headingLevel: 'h3' | 'h4'
+  headingLevel: 'h2' | 'h3'
+  headingId?: string
+  /** Short line with the set number */
+  eyebrow: string
 }) {
   const { exercise } = phase
   // the data has up to two images (start and end position), shown side by side
   const images = exercise?.images.slice(0, 2) ?? []
   return (
     <>
-      <div className="flex max-w-full items-center justify-center gap-2">
-        <Heading className="min-w-0 text-xl font-bold leading-tight tracking-tight text-balance wrap-break-word sm:text-3xl">{phase.name}</Heading>
-        {exercise && <InfoButton onClick={() => onInfo(exercise)} label={phase.name} className={`size-9 bg-bg/60 ${iconButton}`} />}
+      <div className="flex shrink-0 items-start justify-between gap-3 px-(--page-px)">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Heading id={headingId} className="text-[clamp(1.5rem,8vw,2.25rem)] font-bold leading-none tracking-tight text-balance wrap-break-word short:text-2xl">{phase.name}</Heading>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-bold">
+            <span>{eyebrow}</span>
+            {exercise?.primaryMuscles.map((m) => <MuscleChip key={m} muscle={m} size="md" />)}
+          </p>
+        </div>
+        {exercise && <InfoButton onClick={() => onInfo(exercise)} label={phase.name} className={iconButton} />}
       </div>
-      {exercise && exercise.primaryMuscles.length > 0 && (
-        // dropped on short screens to make room; still in the exercise details
-        <p className="flex flex-wrap justify-center gap-2 short:hidden">
-          <span className="sr-only">Works </span>
-          {exercise.primaryMuscles.map((m) => <MuscleChip key={m} muscle={m} size="md" />)}
-        </p>
-      )}
       {images.length > 0 && (
         // min-h-16: if there's barely any room, keep a sliver rather than letting them vanish
-        <div className={`grid min-h-16 w-full max-h-80 flex-1 grid-rows-[minmax(0,1fr)] gap-2 ${images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid min-h-16 w-full max-h-56 flex-1 grid-rows-[minmax(0,1fr)] gap-0.5 border-y-2 border-fg bg-fg ${images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {images.map((src, i) => (
             <ExerciseImage
               key={src}
               src={src}
               alt={`${phase.name} demonstration, ${i + 1} of ${images.length}`}
-              className="h-full min-h-0 w-full rounded-xl object-contain"
+              className="h-full min-h-0 w-full bg-panel object-contain"
             />
           ))}
         </div>
@@ -376,19 +430,19 @@ function ExerciseDetails({ phase, onInfo, headingLevel: Heading }: {
 function UpNext({ heading, next, then }: { heading: string, next: Phase | undefined, then: Phase | undefined }) {
   const headingId = useId()
   return (
-    <section aria-labelledby={headingId} className={`flex shrink-0 flex-col gap-0.5 ${card} px-5 py-3 short:py-2`}>
-      <h3 id={headingId} className={fieldLabel}>{heading}</h3>
+    <section aria-labelledby={headingId} className="shrink-0 border-t-2 border-fg px-(--page-px) py-3 short:py-1.5">
+      <h2 id={headingId} className={fieldLabel}>{heading}</h2>
       {!next ? (
-        <p className="font-semibold">Finish!</p>
+        <p className="font-bold">Finish!</p>
       ) : next.kind === 'rest' ? (
-        <>
-          <p className="font-semibold">{next.label} · {formatDuration(next.duration)}</p>
-          {then?.kind === 'work' && <p className="text-sm text-white/75 short:hidden">then {then.name} · set {then.set} of {then.sets}</p>}
-        </>
+        <p className="font-bold">
+          {next.label} · {formatDuration(next.duration)}
+          {then?.kind === 'work' && <span className="block text-sm font-medium text-muted short:hidden">then {then.name} · set {then.set} of {then.sets}</span>}
+        </p>
       ) : (
         <p>
-          <span className="font-semibold">{next.name}</span>
-          <span className="text-white/75"> · set {next.set} of {next.sets}{describeWork(next) && ` · ${describeWork(next)}`}</span>
+          <span className="font-bold">{next.name}</span>
+          <span className="text-muted"> · set {next.set} of {next.sets}{describeWork(next) && ` · ${describeWork(next)}`}</span>
         </p>
       )}
     </section>
@@ -396,17 +450,28 @@ function UpNext({ heading, next, then }: { heading: string, next: Phase | undefi
 }
 
 /** Shown when every phase is finished. Takes focus so the end of the workout is announced. */
-function WorkoutComplete({ onRestart, onExit }: { onRestart: () => void, onExit: () => void }) {
+function WorkoutComplete({ exercises, sets, onRestart, onExit }: { exercises: number, sets: number, onRestart: () => void, onExit: () => void }) {
   const headingRef = useFocusOnChange<HTMLHeadingElement>()
   return (
-    <div className={`flex flex-1 flex-col items-center justify-center gap-4 ${card} px-5 py-10 text-center`}>
-      <span aria-hidden="true" className="grid size-16 place-items-center rounded-full bg-primary/15 text-3xl text-primary">✓</span>
-      <h3 ref={headingRef} tabIndex={-1} className="text-2xl font-bold focus:outline-none sm:text-3xl">Workout complete!</h3>
-      <p className="text-white/75">Nice work.</p>
-      <div className="mt-2 flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={onExit} className={primaryButton}>Choose another</button>
-        <button type="button" onClick={onRestart} className={softButtonOnCard}>Restart</button>
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col justify-center gap-4 px-(--page-px) py-6">
+        <h2 ref={headingRef} tabIndex={-1} aria-label="Workout complete!" className="text-[clamp(4rem,22vw,5.5rem)] font-bold leading-[0.9] tracking-tighter focus:outline-none">Done<Dot /></h2>
+        <p className="text-lg text-muted">Nice work.</p>
       </div>
+      <dl className="grid shrink-0 grid-cols-2 gap-0.5 border-y-2 border-fg bg-fg">
+        {[['Exercises', exercises], ['Sets', sets]].map(([label, value]) => (
+          <div key={label} className="bg-bg px-(--page-px) py-3">
+            <dt className={fieldLabel}>{label}</dt>
+            <dd className="text-6xl font-bold tracking-tighter">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="shrink-0 p-(--page-px)">
+        <button type="button" onClick={onRestart} className={`min-h-14 w-full ${outlineButton}`}>Do it again</button>
+      </div>
+      <button type="button" onClick={onExit} className={`${primaryButton} min-h-24 shrink-0 border-x-0 border-b-0 text-left text-[1.75rem] short:min-h-16`}>
+        Choose another
+      </button>
     </div>
   )
 }
@@ -414,24 +479,23 @@ function WorkoutComplete({ onRestart, onExit }: { onRestart: () => void, onExit:
 /** Pick a saved or recommended workout. Tapping one opens it ready to start; nothing runs until Start is pressed. */
 function SelectWorkout({ setWorkout, setScreen }: { setWorkout: (workout: Workout) => void, setScreen: (screen: Screen) => void }) {
   const [workouts] = useState<Workout[]>(loadWorkouts)
-  const headingRef = useFocusOnChange<HTMLHeadingElement>()
 
   return (
-    <>
-      <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold focus:outline-none">Select a workout</h2>
+    <div className="mx-auto flex w-full max-w-2xl flex-col">
+      <SectionHeader title="Yours" hint="Tap one to open it. Nothing starts yet." />
       {workouts.length === 0 ? (
-        <div className={`flex flex-col items-start gap-4 ${card} px-5 py-6`}>
-          <p className="text-white/75">You don't have any saved workouts yet.</p>
+        <div className="flex flex-col items-start gap-4 px-(--page-px) py-6">
+          <p className="text-muted">You don't have any saved workouts yet.</p>
           <button type="button" onClick={() => setScreen('workouts')} className={primaryButton}>Build a workout</button>
         </div>
       ) : (
-        <ul className="flex w-full flex-col gap-3">
+        <ul className="flex w-full flex-col [&>li:first-child]:border-t-0">
           {workouts.map((workout) => (
             <WorkoutCard key={workout.id} workout={workout} actionLabel="Open" headingLevel="h3" onSelect={() => setWorkout(workout)} />
           ))}
         </ul>
       )}
       <RecommendedWorkouts hint="Ready to go, no setup needed." actionLabel="Open" onSelect={setWorkout} />
-    </>
+    </div>
   )
 }

@@ -6,35 +6,35 @@ import { loadWorkouts } from "../utils"
 import ExerciseModal from "./ExerciseModal"
 import CustomExerciseForm from "./CustomExerciseForm"
 import { LevelMeter, MuscleChip } from "./ExerciseBits"
+import { fieldLabel, focusInset, input, listRow, outlineButton, textButton } from "../styles"
 
 /** How many saved workouts use an exercise, read fresh so it's right after edits on the Workouts screen. */
 const workoutsUsing = (exerciseId: string): number =>
   loadWorkouts().filter((w) => w.steps.some((s) => s.type === 'exercise' && s.exerciseId === exerciseId)).length
 
 /**
- * Compact card shown in the exercise list: name, what it works and what it needs, and its level.
+ * Row shown in the exercise list: name, what it works and what it needs, and its level.
  * Category and secondary muscles are left to the details view to keep the list calm.
  */
 const ExerciseCard = ({ data, onSelect }: { data: Exercise, onSelect: () => void }) => {
   return (
-    // the focus ring goes on the card since the button's ::after covers it
-    <article className="relative flex w-full items-center gap-4 rounded-2xl bg-surface px-5 py-4 transition-colors hover:bg-surface-hover has-[button:focus-visible]:outline-3 has-[button:focus-visible]:outline-offset-2 has-[button:focus-visible]:outline-primary motion-reduce:transition-none">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold leading-snug wrap-break-word">
-          {/* the ::after overlay makes the whole card clickable while only the name is the button's label */}
+    <article className={`flex w-full items-center gap-4 ${listRow}`}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-bold leading-snug wrap-break-word">
+          {/* the ::after overlay makes the whole row clickable while only the name is the button's label */}
           <button
             type="button"
             onClick={onSelect}
-            className="min-w-0 text-left after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:cursor-pointer focus-visible:outline-none"
+            className="min-w-0 text-left after:absolute after:inset-0 after:content-[''] hover:cursor-pointer focus-visible:outline-none"
           >
             {data.name}
           </button>
-          {data.custom && <span className="rounded-full bg-bg/60 px-2 py-0.5 text-xs font-normal text-primary">Yours</span>}
+          {data.custom && <span className="text-xs text-accent-text">Yours</span>}
         </h2>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
           <span className="sr-only">Primary muscles: </span>
           {data.primaryMuscles.map((m) => <MuscleChip key={m} muscle={m} />)}
-          {data.equipment && <span className="capitalize text-white/75"><span className="sr-only">, equipment: </span>{data.equipment}</span>}
+          {data.equipment && <span className="capitalize text-muted"><span className="sr-only">, equipment: </span>{data.equipment}</span>}
         </p>
       </div>
       <LevelMeter level={data.level} />
@@ -67,12 +67,12 @@ const FilterSelect = ({ label, value, options, onChange }: {
 }) => (
   // min-w-0 + w-full: let the grid shrink the select below its longest option instead of overflowing.
   // justify-end keeps the selects in a row lined up when one label wraps onto two lines.
-  <label className="flex min-w-0 flex-col justify-end gap-1 text-sm">
-    <span className="text-white/75">{label}</span>
+  <label className="flex min-w-0 flex-col justify-end gap-1">
+    <span className={fieldLabel}>{label}</span>
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full min-w-0 rounded-xl border-2 border-outline bg-bg px-3 py-2 capitalize focus:border-primary focus:outline-none"
+      className={`w-full min-w-0 capitalize ${input}`}
     >
       <option value="">All</option>
       {options.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -99,32 +99,31 @@ const FilterBar = ({ filters, setFilters, options, resultCount, shownCount }: {
   const gridId = useId()
 
   return (
-    // Full-bleed: the negative margin cancels Layout's side padding (--page-px) so the bar spans the whole
-    // viewport width; the inner column uses the same padding and max width as the cards below.
-    // iOS Safari shows page content under the status bar unless a fixed/sticky element
+    // Full-bleed: iOS Safari shows page content under the status bar unless a fixed/sticky element
     // touching the top edge spans the width; then it extends that element's colour there instead.
     <search
-      className="sticky top-0 z-10 -mx-(--page-px) w-[calc(100%+2*var(--page-px))] bg-bg px-(--page-px) py-4"
+      className="sticky top-0 z-10 w-full bg-bg py-3"
       aria-label="Filter exercises"
     >
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-      <div className="flex gap-2">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-(--page-px)">
+      {/* search and the filter toggle share one box */}
+      <div className="flex border-2 border-fg has-[input:focus]:outline-3 has-[input:focus]:outline-accent-text">
         <input
           type="search"
           aria-label="Search exercises"
-          placeholder="Search..."
+          placeholder="Search exercises"
           value={filters.search}
           onChange={(e) => update('search')(e.target.value)}
-          className="w-full min-w-0 rounded-xl border-2 border-outline bg-bg px-3 py-2 focus:border-primary focus:outline-none"
+          className="min-h-12 w-full min-w-0 bg-transparent px-3 text-base font-bold focus:outline-none"
         />
         <button
           type="button"
           aria-expanded={showFilters}
           aria-controls={gridId}
           onClick={() => setShowFilters((v) => !v)}
-          className={`shrink-0 rounded-xl border-2 px-4 hover:border-primary sm:hidden ${showFilters ? 'border-primary bg-surface' : 'border-outline'}`}
+          className={`shrink-0 border-l-2 border-fg px-4 font-bold hover:cursor-pointer sm:hidden ${focusInset} ${showFilters ? 'bg-fg text-bg' : 'hover:bg-panel'}`}
         >
-          Filters{activeCount > 0 && <span className="text-primary"> ({activeCount})</span>}
+          Filters{activeCount > 0 && <span className={showFilters ? '' : 'text-accent-text'}> {activeCount}</span>}
         </button>
       </div>
       {/* an even 2x2 on phones, one row of 4 from sm up */}
@@ -134,13 +133,13 @@ const FilterBar = ({ filters, setFilters, options, resultCount, shownCount }: {
         <FilterSelect label="Category" value={filters.category} options={options.category} onChange={update('category')} />
         <FilterSelect label="Equipment" value={filters.equipment} options={options.equipment} onChange={update('equipment')} />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
-        <span className="text-white/75" aria-hidden="true">
+      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13px]">
+        <span className="text-muted" aria-hidden="true">
           {shownCount < resultCount && `Showing ${shownCount} of `}
           {resultCount} exercise{resultCount === 1 ? '' : 's'}
         </span>
         {isFiltered && (
-          <button type="button" onClick={() => setFilters(emptyFilters)} className="underline hover:text-primary">
+          <button type="button" onClick={() => setFilters(emptyFilters)} className={`-my-3 ${textButton}`}>
             Clear filters
           </button>
         )}
@@ -222,7 +221,11 @@ export default function Exercises({ setScreen }: { setScreen: (screen: Screen) =
   }, [visibleCount, hasMore])
 
   return (
-    <Layout setScreen={setScreen} title="Exercises">
+    <Layout
+      setScreen={setScreen}
+      title="Exercises"
+      action={<button type="button" onClick={() => setForm('new')} aria-label="New exercise" className={`min-h-11 ${outlineButton}`}>+ New</button>}
+    >
       <FilterBar
         filters={filters}
         setFilters={updateFilters}
@@ -230,14 +233,7 @@ export default function Exercises({ setScreen }: { setScreen: (screen: Screen) =
         resultCount={filtered.length}
         shownCount={visible.length}
       />
-      <button
-        type="button"
-        onClick={() => setForm('new')}
-        className="w-full max-w-2xl rounded-2xl border-2 border-dashed border-outline p-4 font-semibold hover:cursor-pointer hover:border-primary hover:bg-surface focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
-        + New exercise
-      </button>
-      <ul className="flex h-full w-full max-w-2xl flex-col gap-3 pb-4">
+      <ul className="mx-auto flex w-full max-w-2xl flex-col pb-4">
         {visible.map((data) => (
           <li key={data.id}>
             <ExerciseCard data={data} onSelect={() => setSelected(data)} />
@@ -245,7 +241,10 @@ export default function Exercises({ setScreen }: { setScreen: (screen: Screen) =
         ))}
         {hasMore && <li ref={sentinelRef} aria-hidden="true" className="h-px" />}
         {filtered.length === 0 && (
-          <li className="py-6 text-center text-white/75">No exercises match your filters.</li>
+          <li className="flex flex-col items-center gap-4 border-t-2 border-line px-(--page-px) py-8 text-center">
+            <span className="text-muted">No exercises match your filters.</span>
+            <button type="button" onClick={() => setForm('new')} className={outlineButton}>+ New exercise</button>
+          </li>
         )}
       </ul>
       {selected && (
