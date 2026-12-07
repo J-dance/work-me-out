@@ -10,6 +10,7 @@ import { imgBase } from "./ExerciseProvider"
 import { DataNote } from "./Notices"
 import { MuscleChip } from "./ExerciseBits"
 import WorkoutCard from "./WorkoutCard"
+import RecommendedWorkouts from "./RecommendedWorkouts"
 import { AREA_FILL, card, dashedButton, fieldLabel, focusRing, iconButton, input, primaryButton, softButton, toggleChip } from "../styles"
 
 /** Gap between list items in px. Must match the `gap-3` on the step list. */
@@ -797,6 +798,12 @@ export default function Workouts({ setScreen }: { setScreen: (screen: Screen) =>
             <p className="py-6 text-center text-white/75">No workouts yet.</p>
           )}
           <DataNote />
+          {/* opens a copy under a new id, so the editor treats it as a new workout and the original never changes */}
+          <RecommendedWorkouts
+            hint="Tap one to make your own copy."
+            actionLabel="Copy"
+            onSelect={(workout) => setEditing({ ...workout, id: uid() })}
+          />
         </section>
       )}
     </Layout>

@@ -8,6 +8,7 @@ import ExerciseModal from "./ExerciseModal";
 import { InfoButton } from "./Buttons";
 import { MuscleChip } from "./ExerciseBits";
 import WorkoutCard from "./WorkoutCard";
+import RecommendedWorkouts from "./RecommendedWorkouts";
 import { card, fieldLabel, focusRing, iconButton, primaryButton, softButton, softButtonOnCard } from "../styles";
 
 /** One thing to do during a session: a single set of an exercise, or a rest. */
@@ -410,7 +411,7 @@ function WorkoutComplete({ onRestart, onExit }: { onRestart: () => void, onExit:
   )
 }
 
-/** Pick a saved workout. Tapping one opens it ready to start; nothing runs until Start is pressed. */
+/** Pick a saved or recommended workout. Tapping one opens it ready to start; nothing runs until Start is pressed. */
 function SelectWorkout({ setWorkout, setScreen }: { setWorkout: (workout: Workout) => void, setScreen: (screen: Screen) => void }) {
   const [workouts] = useState<Workout[]>(loadWorkouts)
   const headingRef = useFocusOnChange<HTMLHeadingElement>()
@@ -430,6 +431,7 @@ function SelectWorkout({ setWorkout, setScreen }: { setWorkout: (workout: Workou
           ))}
         </ul>
       )}
+      <RecommendedWorkouts hint="Ready to go, no setup needed." actionLabel="Open" onSelect={setWorkout} />
     </>
   )
 }

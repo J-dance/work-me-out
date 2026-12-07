@@ -53,7 +53,7 @@ const Menu = ({ setScreen }: { setScreen: (screen: Screen) => void }) => {
       <nav aria-label="Main">
         <ul className="flex flex-col gap-5">
           <li>
-            <MenuCard primary onClick={() => { setScreen('session') }} title="Let's go" description="Start one of your workouts" icon={<PlayIcon />} />
+            <MenuCard primary onClick={() => { setScreen('session') }} title="Let's go" description="Start a workout" icon={<PlayIcon />} />
           </li>
           <li>
             <MenuCard onClick={() => { setScreen('workouts') }} title="Workouts" description="Build and edit your routines" icon={<ListIcon />} />

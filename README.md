@@ -11,6 +11,7 @@ A simple workout app. Build a workout, press start, follow the timer.
 - **Browse ~800 exercises** with pictures, instructions and the muscles they work. Search and filter by muscle, equipment, level and more.
 - **Add your own exercises** if the one you want isn't there.
 - **Build workouts** from exercises and rests, with sets, reps or timed sets, and rest between sets. Filter by body area, muscles and the equipment you have.
+- **Start from a recommended workout**, or copy one and make it your own.
 - **Run a session** with a guided timer that beeps when time's up, keeps the screen awake, and lets you look up an exercise mid-workout.
 - **Works offline** once installed to your home screen, which is useful in gyms with no signal.
 
