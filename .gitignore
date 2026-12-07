@@ -27,3 +27,6 @@ dist-ssr
 
 # Claude desktop app config
 .claude/
+
+# Private interview prep notes
+INTERVIEW_NOTES.md
