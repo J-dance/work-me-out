@@ -1,4 +1,4 @@
-export type Screen = 'menu' | 'exercises' | 'workouts' | 'session'
+export type Screen = 'menu' | 'exercises' | 'workouts' | 'session' | 'settings'
 
 export type Force = 'push' | 'pull' | 'static'
 

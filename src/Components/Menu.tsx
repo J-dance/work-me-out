@@ -1,6 +1,5 @@
 import { use, useEffect, useState } from 'react'
 import type { Screen } from '../types'
-import type { ThemeChoice } from '../theme'
 import { ExercisesContext, useCustomExercises } from '../context'
 import { loadWorkouts, useFocusOnChange } from '../utils'
 import { focusInset } from '../styles'
@@ -41,21 +40,11 @@ const MenuRow = ({ title, detail, onClick }: { title: string, detail: string, on
   </button>
 )
 
-const THEMES: { value: ThemeChoice, label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-]
-
 /**
  * Main navigation menu.
  * @param setScreen - Function to set the current screen.
  */
-const Menu = ({ setScreen, theme, setTheme }: {
-  setScreen: (screen: Screen) => void
-  theme: ThemeChoice
-  setTheme: (theme: ThemeChoice) => void
-}) => {
+const Menu = ({ setScreen }: { setScreen: (screen: Screen) => void }) => {
   // focus the heading when coming back from another screen, so the change is announced
   const headingRef = useFocusOnChange<HTMLHeadingElement>()
   const [saved] = useState(() => loadWorkouts().length)
@@ -78,7 +67,7 @@ const Menu = ({ setScreen, theme, setTheme }: {
           className={`flex w-full flex-1 flex-col justify-end gap-4 px-(--page-px) pt-4 pb-6 text-left font-bold hover:cursor-pointer hover:bg-panel short:gap-2 short:pb-3 ${focusInset}`}
         >
           {/* sized by width and height, so it stays large without pushing the rows off a short screen */}
-          <span className="pb-[0.1em] text-[clamp(3.5rem,min(34vw,18dvh),9rem)] leading-[0.85] tracking-tighter">Let's <br />go<Dot /></span>
+          <span className="whitespace-nowrap pb-[0.1em] text-[clamp(3.5rem,min(23vw,18dvh),9rem)] leading-[0.85] tracking-tighter">Let's go<Dot /></span>
           <span className="flex w-full items-end justify-between gap-4 text-base text-muted">
             <span>Start a workout</span>
             <span aria-hidden="true" className="text-5xl leading-none text-fg short:text-3xl">↗</span>
@@ -86,20 +75,8 @@ const Menu = ({ setScreen, theme, setTheme }: {
         </button>
         <MenuRow title="Workouts" detail={saved > 0 ? `${saved} saved` : ''} onClick={() => setScreen('workouts')} />
         <MenuRow title="Exercises" detail={exerciseCount === null ? '' : String(exerciseCount)} onClick={() => setScreen('exercises')} />
+        <MenuRow title="Settings" detail="" onClick={() => setScreen('settings')} />
       </nav>
-      <div role="group" aria-label="Theme" className="flex border-t-2 border-fg">
-        {THEMES.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={theme === value}
-            onClick={() => setTheme(value)}
-            className={`min-h-12 flex-1 text-sm font-bold hover:cursor-pointer ${focusInset} ${theme === value ? 'bg-fg text-bg' : 'hover:bg-panel'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
     </main>
   )
 }

@@ -5,6 +5,7 @@ import Menu from './Components/Menu'
 import Exercises from './Components/Exercises'
 import Workouts from './Components/Workouts'
 import Session from './Components/Sessions'
+import Settings from './Components/Settings'
 import { UserContext } from './context'
 import { useTheme } from './theme'
 import ExerciseProvider from './Components/ExerciseProvider'
@@ -16,6 +17,7 @@ const SCREEN_TITLES: Record<Screen, string> = {
   exercises: 'WorkMeOut - Exercises',
   workouts: 'WorkMeOut - Workouts',
   session: 'WorkMeOut - Session',
+  settings: 'WorkMeOut - Settings',
 }
 
 function App() {
@@ -44,10 +46,11 @@ function App() {
             key={screen}
             onBackToMenu={screen === 'menu' ? undefined : () => setScreen('menu')}
           >
-            {screen === 'menu' && <Menu setScreen={setScreen} theme={theme} setTheme={setTheme} />}
+            {screen === 'menu' && <Menu setScreen={setScreen} />}
             {screen === 'exercises' && <Exercises setScreen={setScreen} />}
             {screen === 'workouts' && <Workouts setScreen={setScreen} />}
             {screen === 'session' && <Session setScreen={setScreen} />}
+            {screen === 'settings' && <Settings setScreen={setScreen} theme={theme} setTheme={setTheme} />}
           </ScreenErrorBoundary>
         </ExerciseProvider>
       </UserContext>
