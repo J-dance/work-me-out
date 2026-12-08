@@ -6,12 +6,12 @@
 @theme static {
   /* "Ink": paper and ink with one orange. Dark values here, light ones below.
      Text colours (fg, muted, accent-text) are 4.5:1 or better on bg and panel in both themes */
-  --color-bg: #121110;
+  --color-bg: #20283b;
   --color-fg: #f5f0e8;
-  --color-muted: #a8a096;
+  --color-muted: #adb4c6;
   /* soft rules between list rows, and empty progress/level bars. Decorative only */
-  --color-line: #3a3632;
-  --color-panel: #1c1a18;
+  --color-line: #46506a;
+  --color-panel: #293247;
   /* no big colour fills: orange is for the full stop and progress blocks (accent), and small text (accent-text) */
   --color-accent: #ff5a1f;
   --color-accent-text: #ff7a47;
@@ -62,7 +62,7 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --color-bg: #f3eee4;
-  --color-fg: #141210;
+  --color-fg: #28324b;
   --color-muted: #5a5349;
   --color-line: #cfc7b8;
   --color-panel: #e9e2d3;

@@ -16,8 +16,8 @@ export default defineConfig({
         name: 'WorkMeOut',
         short_name: 'WorkMeOut',
         description: 'A simple, no fuss app for working out',
-        theme_color: '#121110',
-        background_color: '#121110',
+        theme_color: '#20283b',
+        background_color: '#20283b',
         display: 'standalone',
         start_url: '/',
         icons: [

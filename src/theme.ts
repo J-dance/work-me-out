@@ -5,7 +5,7 @@ export type ThemeChoice = 'system' | 'light' | 'dark'
 
 // the key and colours are repeated in the inline script in index.html, which runs before this loads
 const KEY = 'theme'
-const PAGE_COLOR = { light: '#f3eee4', dark: '#121110' }
+const PAGE_COLOR = { light: '#f3eee4', dark: '#20283b' }
 
 const lightQuery = () => window.matchMedia('(prefers-color-scheme: light)')
 

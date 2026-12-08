@@ -7,7 +7,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#121110" />
+    <meta name="theme-color" content="#20283b" />
     <!-- picks the theme before anything is drawn, so there's no flash of the wrong one. Mirrors src/theme.ts -->
     <script>
       (function () {
@@ -15,7 +15,7 @@
         try { theme = localStorage.getItem('theme') } catch (e) {}
         if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         document.documentElement.dataset.theme = theme
-        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f3eee4' : '#121110'
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f3eee4' : '#20283b'
       })()
     </script>
     <title>WorkMeOut</title>
